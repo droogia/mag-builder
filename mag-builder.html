@@ -1,0 +1,1640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAG BUILDER</title>
+<style>
+  :root { --bg: rgba(18, 18, 22, 0.82); --line: rgba(255, 255, 255, 0.12); --fg: #ecebe6; --dim: #a9a7a0; --acc: #ffb340; --ok: #6dff9a; --bad: #ff5a4e; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1d1c20; color: var(--fg);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif; font-size: 20px; user-select: none; }
+  canvas { display: block; }
+  .hidden { display: none !important; }
+  #panel { position: fixed; top: 14px; left: 14px; width: 330px; max-height: calc(100vh - 28px); overflow-y: auto;
+    background: var(--bg); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; box-sizing: border-box;
+    backdrop-filter: blur(8px); }
+  .title { font-size: 28px; font-weight: 700; letter-spacing: 0.06em; }
+  .ver { font-size: 16px; color: var(--dim); font-weight: 400; margin-left: 6px; }
+  #modeBtn { margin: 12px 0 14px; padding: 12px; text-align: center; border-radius: 10px; font-size: 26px; font-weight: 700;
+    letter-spacing: 0.12em; cursor: pointer; border: 2px solid; }
+  #modeBtn.build { color: #9fd3ff; border-color: #4f8fc8; background: rgba(60, 120, 180, 0.18); }
+  #modeBtn.test { color: #ffd27a; border-color: var(--acc); background: rgba(255, 170, 40, 0.18); }
+  #modeBtn small { display: block; font-size: 15px; letter-spacing: 0.02em; font-weight: 400; color: var(--dim); margin-top: 2px; }
+  .label { font-size: 17px; color: var(--dim); margin: 12px 0 6px; display: flex; justify-content: space-between; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  button, select { font: inherit; font-size: 18px; color: var(--fg); background: rgba(255, 255, 255, 0.07); border: 1px solid var(--line);
+    border-radius: 8px; padding: 7px 10px; cursor: pointer; }
+  button:hover, select:hover { background: rgba(255, 255, 255, 0.14); }
+  button.on { background: rgba(255, 179, 64, 0.25); border-color: var(--acc); }
+  .tools button { flex: 1; padding: 9px 4px; }
+  select { width: 100%; }
+  option { background: #222; }
+  kbd { font-family: Consolas, monospace; font-size: 14px; color: var(--dim); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; margin-left: 4px; }
+  .swatches { display: flex; gap: 7px; flex-wrap: wrap; }
+  .sw { width: 30px; height: 30px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; box-shadow: inset 0 -4px 6px rgba(0,0,0,0.35), inset 0 3px 5px rgba(255,255,255,0.35); }
+  .sw.on { border-color: #fff; transform: scale(1.12); }
+  .sw.mix { background: conic-gradient(#d8262b, #f4c20d, #22a447, #1d5fd8, #7b3fc4, #d8262b); }
+  input[type=range] { width: 100%; accent-color: var(--acc); height: 26px; }
+  .chk { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 18px; cursor: pointer; }
+  .chk input { width: 20px; height: 20px; accent-color: var(--acc); }
+  #stats { position: fixed; top: 14px; right: 14px; background: var(--bg); border: 1px solid var(--line); border-radius: 14px;
+    padding: 14px 18px; min-width: 250px; backdrop-filter: blur(8px); }
+  #stats .k { color: var(--dim); font-size: 17px; }
+  #stats .v { font-size: 22px; font-weight: 600; text-align: right; }
+  #stats .grid { display: grid; grid-template-columns: 1fr auto; gap: 4px 18px; align-items: baseline; }
+  #standing { margin-top: 10px; text-align: center; font-size: 20px; font-weight: 700; border-radius: 8px; padding: 6px; }
+  #standing.yes { color: #0c1a10; background: var(--ok); }
+  #standing.no { color: var(--dim); background: rgba(255,255,255,0.06); }
+  #hint { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--bg); border: 1px solid var(--line);
+    border-radius: 12px; padding: 10px 20px; font-size: 19px; max-width: 80vw; text-align: center; pointer-events: none; }
+  #toast { position: fixed; top: 40%; left: 50%; transform: translate(-50%, -50%); font-size: 40px; font-weight: 800; letter-spacing: 0.08em;
+    color: #fff; text-shadow: 0 4px 30px rgba(0,0,0,0.8); pointer-events: none; opacity: 0; transition: opacity 0.4s; }
+  #help { position: fixed; inset: 0; background: rgba(8, 8, 10, 0.86); display: flex; align-items: center; justify-content: center; z-index: 10; }
+  #help .box { background: #1c1c21; border: 1px solid var(--line); border-radius: 16px; padding: 26px 34px; max-width: 980px; max-height: 88vh; overflow-y: auto; font-size: 20px; line-height: 1.5; }
+  #help h2 { margin: 0 0 10px; font-size: 30px; }
+  #help h3 { margin: 18px 0 6px; font-size: 22px; color: var(--acc); }
+  #help table { border-collapse: collapse; width: 100%; }
+  #help td { padding: 3px 12px 3px 0; vertical-align: top; }
+  #help td:first-child { white-space: nowrap; color: #ffd27a; font-family: Consolas, monospace; }
+  #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 28px; color: var(--dim); }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="loading">Loading MAG BUILDER…</div>
+
+<div id="panel" class="hidden">
+  <div class="title">MAG BUILDER<span class="ver" id="ver"></span></div>
+  <div id="modeBtn" class="build">BUILD<small>Space: test with gravity</small></div>
+  <div class="row tools">
+    <button data-tool="add">Add<kbd>1</kbd></button>
+    <button data-tool="hand">Hand<kbd>2</kbd></button>
+    <button data-tool="del">Delete<kbd>3</kbd></button>
+  </div>
+  <div class="label"><span>Rod colour</span><kbd>C</kbd></div>
+  <div class="swatches" id="swatches"></div>
+  <label class="chk"><input type="checkbox" id="autoBridge" checked> Auto-bridge new spheres</label>
+  <div class="label"><span>Presets</span></div>
+  <select id="preset"><option value="">Load a preset…</option></select>
+  <div class="label"><span>Magnet strength</span><span id="holdV"></span></div>
+  <input type="range" id="hold" min="0.3" max="4" step="0.1" value="1.5">
+  <div class="label"><span>Joint friction</span><span id="fricV"></span></div>
+  <input type="range" id="fric" min="0" max="30000" step="500" value="5000">
+  <div class="label"><span>Edit</span></div>
+  <div class="row">
+    <button id="undoBtn">Undo</button><button id="redoBtn">Redo</button><button id="clearBtn">Clear</button>
+  </div>
+  <div class="label"><span>File &amp; view</span></div>
+  <div class="row">
+    <button id="saveBtn">Save</button><button id="loadBtn">Load</button><button id="qualBtn">Quality</button>
+    <button id="soundBtn">Sound</button><button id="helpBtn">Help<kbd>H</kbd></button>
+  </div>
+</div>
+
+<div id="stats" class="hidden">
+  <div class="grid">
+    <span class="k">Spheres</span><span class="v" id="sS">0</span>
+    <span class="k">Rods</span><span class="v" id="sR">0</span>
+    <span class="k">Height</span><span class="v" id="sH">0</span>
+    <span class="k">Best standing</span><span class="v" id="sB">–</span>
+    <span class="k">Broken joints</span><span class="v" id="sX">0</span>
+    <span class="k">FPS · physics</span><span class="v" id="sF">–</span>
+  </div>
+  <div id="standing" class="no hidden">–</div>
+</div>
+
+<div id="hint" class="hidden"></div>
+<div id="toast"></div>
+
+<div id="help" class="hidden"><div class="box">
+  <h2>MAG BUILDER</h2>
+  Build with magnetic rods and steel spheres, then switch gravity on and see whether it stands.
+  Triangles are rigid; squares only hold by friction at the joints, and a joint pulls apart when the
+  force is greater than the magnet can hold.
+  <h3>Build mode</h3>
+  <table>
+    <tr><td>Drag out of a sphere</td><td>add a rod and a new sphere. Cyan dots are smart spots (triangles, tetrahedra, axes); the cursor snaps to them. A dot on an existing sphere joins the two</td></tr>
+    <tr><td>Shift + drag</td><td>add a rod only, with a free end</td></tr>
+    <tr><td>Click a sphere</td><td>add a rod pointing out of the spot you clicked</td></tr>
+    <tr><td>Click the table</td><td>drop a new sphere there</td></tr>
+    <tr><td>Click a free rod end</td><td>put a sphere on it</td></tr>
+    <tr><td>Auto-bridge</td><td>a new sphere one rod away from other spheres gets rods to them too</td></tr>
+  </table>
+  <h3>Test mode (gravity on)</h3>
+  <table>
+    <tr><td>Hand tool</td><td>grab, pull and throw pieces; rip the structure apart</td></tr>
+    <tr><td>Add tool</td><td>click to drop a sphere-and-rod piece from above; free rod ends snap on</td></tr>
+    <tr><td>R</td><td>restart the test from the built structure</td></tr>
+    <tr><td>T</td><td>slow motion</td></tr>
+    <tr><td>hold K</td><td>shake the table</td></tr>
+    <tr><td>Space</td><td>back to build mode (restores the structure as built)</td></tr>
+  </table>
+  <h3>Everywhere</h3>
+  <table>
+    <tr><td>Right drag</td><td>orbit · Shift + right drag: pan · wheel: zoom</td></tr>
+    <tr><td>1 / 2 / 3</td><td>Add / Hand / Delete tool</td></tr>
+    <tr><td>C</td><td>next rod colour</td></tr>
+    <tr><td>Del</td><td>delete the piece under the cursor</td></tr>
+    <tr><td>Ctrl+Z / Ctrl+Y</td><td>undo / redo</td></tr>
+    <tr><td>F</td><td>frame the structure</td></tr>
+    <tr><td>Q · M · Tab</td><td>quality · sound on/off · hide the panels</td></tr>
+  </table>
+  <p>A <b>standing</b> structure has survived 3 seconds of gravity, has stopped moving and lost no joint in the last 2 seconds. Its height is your score.</p>
+  <p style="color:var(--dim)">Press H or Esc to close.</p>
+</div></div>
+<input type="file" id="file" accept=".json,application/json" hidden>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+// ==== PHYSICS-BEGIN ====
+// Units: centimetres, grams, seconds. Forces in dyn (1 N = 100000 dyn).
+// Spheres and rod ends are particles; XPBD with many substeps and one iteration each.
+const R = 0.635;            // steel sphere radius (12.7 mm ball)
+const L = 2.7;              // rod length, cap face to cap face
+const RR = 0.28;            // rod radius
+const CAP = 0.3;            // length of the nickel magnet cap at each end
+const D = 2 * R + L;        // sphere centre to sphere centre along one rod
+const M_SPHERE = 8.4, M_END = 1.2;
+const MIN_ANGLE = 2 * Math.asin((RR * 1.04) / R);   // two caps on one sphere must not overlap
+const COS_MIN = Math.cos(MIN_ANGLE);
+const MID_REJECT = (L + 2 * RR + 0.05) ** 2;
+
+function mkParticle(x, y, z, m, rad) {
+  return { x, y, z, px: x, py: y, pz: z, vx: 0, vy: 0, vz: 0, w: 1 / m, rad, cool: 0, last: null };
+}
+
+// closest points between segments p1-q1 and p2-q2 (Ericson); result in SEG_S, SEG_T
+let SEG_S = 0, SEG_T = 0;
+function segSeg(p1x, p1y, p1z, q1x, q1y, q1z, p2x, p2y, p2z, q2x, q2y, q2z) {
+  const d1x = q1x - p1x, d1y = q1y - p1y, d1z = q1z - p1z;
+  const d2x = q2x - p2x, d2y = q2y - p2y, d2z = q2z - p2z;
+  const rx = p1x - p2x, ry = p1y - p2y, rz = p1z - p2z;
+  const a = d1x * d1x + d1y * d1y + d1z * d1z, e = d2x * d2x + d2y * d2y + d2z * d2z;
+  const f = d2x * rx + d2y * ry + d2z * rz;
+  let s, t;
+  if (a <= 1e-12 && e <= 1e-12) { SEG_S = 0; SEG_T = 0; return; }
+  if (a <= 1e-12) { s = 0; t = Math.min(1, Math.max(0, f / e)); }
+  else {
+    const c = d1x * rx + d1y * ry + d1z * rz;
+    if (e <= 1e-12) { t = 0; s = Math.min(1, Math.max(0, -c / a)); }
+    else {
+      const b = d1x * d2x + d1y * d2y + d1z * d2z, den = a * e - b * b;
+      s = den > 1e-12 ? Math.min(1, Math.max(0, (b * f - c * e) / den)) : 0;
+      t = (b * s + f) / e;
+      if (t < 0) { t = 0; s = Math.min(1, Math.max(0, -c / a)); }
+      else if (t > 1) { t = 1; s = Math.min(1, Math.max(0, (b - c) / a)); }
+    }
+  }
+  SEG_S = s; SEG_T = t;
+}
+
+class World {
+  constructor() {
+    this.spheres = [];   // {p, rods[]}
+    this.rods = [];      // {e:[p0,p1], j:[sphere|null, sphere|null], color, stress:[0,0]}
+    this.fric = [];      // joint friction between two rods sharing a sphere
+    this.params = {
+      hold: 150000,      // magnet pull-off force, dyn
+      friction: 5000,    // joint friction limit, dyn
+      gravity: 981, damping: 0.35, substeps: 16, mus: 0.6, muk: 0.45,
+    };
+    this.time = 0;
+    this.events = [];
+    this.drag = null;    // {p, x, y, z}
+    this.broken = 0;
+    this.shakeAmp = 0;
+    this.pairs = [];
+  }
+
+  clear() { this.spheres = []; this.rods = []; this.fric = []; this.drag = null; this.broken = 0; }
+
+  addSphere(x, y, z) {
+    const s = { p: mkParticle(x, y, z, M_SPHERE, R), rods: [] };
+    s.p.sphere = s;
+    this.spheres.push(s);
+    return s;
+  }
+
+  addRod(ax, ay, az, bx, by, bz, color = 0) {
+    const r = { e: [mkParticle(ax, ay, az, M_END, RR), mkParticle(bx, by, bz, M_END, RR)], j: [null, null], color, stress: [0, 0], tacc: [0, 0] };
+    r.e[0].rod = r; r.e[0].k = 0; r.e[1].rod = r; r.e[1].k = 1;
+    this.rods.push(r);
+    return r;
+  }
+
+  // rod sticking out of sphere a along unit vector u; outer end free
+  rodFrom(a, ux, uy, uz, color) {
+    const p = a.p;
+    const r = this.addRod(p.x + ux * R, p.y + uy * R, p.z + uz * R,
+      p.x + ux * (R + L), p.y + uy * (R + L), p.z + uz * (R + L), color);
+    this.attach(r, 0, a);
+    return r;
+  }
+
+  // rod joining spheres a and b (they need not be exactly D apart: the solver relaxes them)
+  rodBetween(a, b, color) {
+    const A = a.p, B = b.p;
+    let ux = B.x - A.x, uy = B.y - A.y, uz = B.z - A.z;
+    const len = Math.hypot(ux, uy, uz) || 1;
+    ux /= len; uy /= len; uz /= len;
+    const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2, mz = (A.z + B.z) / 2;
+    const r = this.addRod(mx - ux * L / 2, my - uy * L / 2, mz - uz * L / 2,
+      mx + ux * L / 2, my + uy * L / 2, mz + uz * L / 2, color);
+    this.attach(r, 0, a);
+    this.attach(r, 1, b);
+    return r;
+  }
+
+  outer(r, s) { return r.j[0] === s ? r.e[1] : r.e[0]; }
+  inner(r, s) { return r.j[0] === s ? r.e[0] : r.e[1]; }
+
+  outerDist(s, a, b) {
+    const p = this.outer(a, s), q = this.outer(b, s);
+    return Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
+  }
+
+  attach(r, k, s) {
+    r.j[k] = s;
+    r.stress[k] = 0;
+    for (const q of s.rods) this.fric.push({ s, a: r, b: q, rest: 0 });
+    s.rods.push(r);
+    for (const f of this.fric) if (f.a === r && f.s === s) f.rest = this.outerDist(s, f.a, f.b);
+  }
+
+  detach(r, k) {
+    const s = r.j[k];
+    if (!s) return;
+    r.j[k] = null;
+    s.rods.splice(s.rods.indexOf(r), 1);
+    this.fric = this.fric.filter(f => !(f.s === s && (f.a === r || f.b === r)));
+    const e = r.e[k];
+    e.cool = this.time + 0.6;
+    e.last = s;
+  }
+
+  removeRod(r) {
+    this.detach(r, 0); this.detach(r, 1);
+    const i = this.rods.indexOf(r);
+    if (i >= 0) this.rods.splice(i, 1);
+    if (this.drag && this.drag.p.rod === r) this.drag = null;
+  }
+
+  removeSphere(s) {
+    for (const r of [...s.rods]) this.removeRod(r);
+    const i = this.spheres.indexOf(s);
+    if (i >= 0) this.spheres.splice(i, 1);
+    if (this.drag && this.drag.p === s.p) this.drag = null;
+  }
+
+  connected(a, b) { return a.rods.some(r => r.j[0] === b || r.j[1] === b); }
+
+  // unit direction from the sphere centre to where rod r touches it
+  dirAt(s, r) {
+    const e = this.inner(r, s), p = s.p;
+    const x = e.x - p.x, y = e.y - p.y, z = e.z - p.z, l = Math.hypot(x, y, z) || 1;
+    return [x / l, y / l, z / l];
+  }
+
+  // can a rod be attached to s pointing along u (unit) without caps overlapping?
+  hasRoom(s, ux, uy, uz) {
+    for (const r of s.rods) {
+      const d = this.dirAt(s, r);
+      if (d[0] * ux + d[1] * uy + d[2] * uz > COS_MIN) return false;
+    }
+    return true;
+  }
+
+  particles() {
+    const a = [];
+    for (const s of this.spheres) a.push(s.p);
+    for (const r of this.rods) a.push(r.e[0], r.e[1]);
+    return a;
+  }
+
+  // called when a test starts: friction holds the built pose, and a tiny random nudge
+  // stands in for the imperfections of real pieces (a perfectly symmetric wall would never fall)
+  startTest(jitter = 0.02) {
+    for (const p of this.particles()) {
+      p.vx = (Math.random() - 0.5) * jitter * 10; p.vy = 0; p.vz = (Math.random() - 0.5) * jitter * 10;
+    }
+    for (const f of this.fric) f.rest = this.outerDist(f.s, f.a, f.b);
+    for (const r of this.rods) r.stress[0] = r.stress[1] = 0;
+    this.broken = 0;
+  }
+
+  // broad phase: uniform grid; candidate pairs reused by every substep of a frame
+  broad() {
+    const objs = [];
+    const M = 0.8, CELL = 3;
+    for (const s of this.spheres) { const p = s.p; objs.push({ s, x0: p.x - R - M, y0: p.y - R - M, z0: p.z - R - M, x1: p.x + R + M, y1: p.y + R + M, z1: p.z + R + M }); }
+    for (const r of this.rods) {
+      const a = r.e[0], b = r.e[1];
+      objs.push({ r, x0: Math.min(a.x, b.x) - RR - M, y0: Math.min(a.y, b.y) - RR - M, z0: Math.min(a.z, b.z) - RR - M,
+        x1: Math.max(a.x, b.x) + RR + M, y1: Math.max(a.y, b.y) + RR + M, z1: Math.max(a.z, b.z) + RR + M });
+    }
+    const grid = new Map();
+    const n = objs.length;
+    const seen = new Set();
+    const pairs = [];
+    for (let i = 0; i < n; i++) {
+      const o = objs[i];
+      const ix0 = Math.floor(o.x0 / CELL), ix1 = Math.floor(o.x1 / CELL);
+      const iy0 = Math.floor(o.y0 / CELL), iy1 = Math.floor(o.y1 / CELL);
+      const iz0 = Math.floor(o.z0 / CELL), iz1 = Math.floor(o.z1 / CELL);
+      for (let ix = ix0; ix <= ix1; ix++) for (let iy = iy0; iy <= iy1; iy++) for (let iz = iz0; iz <= iz1; iz++) {
+        const key = ((ix * 73856093) ^ (iy * 19349663) ^ (iz * 83492791)) | 0;
+        let cell = grid.get(key);
+        if (!cell) { cell = []; grid.set(key, cell); }
+        for (const j of cell) {
+          const pk = j * n + i;
+          if (seen.has(pk)) continue;
+          seen.add(pk);
+          const q = objs[j];
+          if (q.x1 < o.x0 || q.x0 > o.x1 || q.y1 < o.y0 || q.y0 > o.y1 || q.z1 < o.z0 || q.z0 > o.z1) continue;
+          const A = q, B = o;
+          if (A.s && B.s) pairs.push([0, A.s, B.s]);
+          else if (A.s || B.s) {
+            const s = A.s || B.s, r = A.r || B.r;
+            if (r.j[0] !== s && r.j[1] !== s) pairs.push([1, s, r]);
+          } else pairs.push([2, A.r, B.r]);
+        }
+        cell.push(i);
+      }
+    }
+    this.pairs = pairs;
+  }
+
+  step(dt, mode) {
+    const test = mode === 'test';
+    const P = this.params, n = P.substeps, h = dt / n, h2 = h * h;
+    const parts = this.particles();
+    this.broad();
+    const breaks = [];
+    for (let it = 0; it < n; it++) {
+      this.time += h;
+      let gdx = 0, gdz = 0;
+      if (test && this.shakeAmp > 0) {
+        const f = 2 * Math.PI * 5.5, t0 = this.time - h, t1 = this.time;
+        gdx = this.shakeAmp * (Math.sin(f * t1) - Math.sin(f * t0));
+        gdz = 0.6 * this.shakeAmp * (Math.sin(0.73 * f * t1) - Math.sin(0.73 * f * t0));
+      }
+      const damp = Math.exp(-P.damping * h);
+      // predict
+      for (const p of parts) {
+        if (test) { p.vy -= P.gravity * h; p.vx *= damp; p.vy *= damp; p.vz *= damp; }
+        p.px = p.x; p.py = p.y; p.pz = p.z;
+        p.x += p.vx * h; p.y += p.vy * h; p.z += p.vz * h;
+      }
+      // hand: soft pull toward the cursor target
+      if (this.drag) {
+        const d = this.drag, p = d.p;
+        // stiff in build mode (pose it), a firm but finite hand in test mode (you can rip pieces apart)
+        const f = p.w / (p.w + (test ? 6e-5 : 3e-6) / h2);
+        p.x += (d.x - p.x) * f; p.y += (d.y - p.y) * f; p.z += (d.z - p.z) * f;
+      }
+      // rods and joints, two Gauss-Seidel passes per substep (keeps tall builds from stretching)
+      for (const r of this.rods) { r.tacc[0] = 0; r.tacc[1] = 0; }
+      for (let pass = 0; pass < 2; pass++) {
+        for (const r of this.rods) {
+          const a = r.e[0], b = r.e[1];
+          const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
+          const len = Math.hypot(dx, dy, dz);
+          if (len < 1e-9) continue;
+          const dl = -(len - L) / (a.w + b.w) / len;
+          a.x -= dx * dl * a.w; a.y -= dy * dl * a.w; a.z -= dz * dl * a.w;
+          b.x += dx * dl * b.w; b.y += dy * dl * b.w; b.z += dz * dl * b.w;
+        }
+        // joints: the rod end sits on the sphere surface, on the line from the centre to the far end.
+        // The rod is free to pivot about the sphere centre (pin joint). Tension above 'hold' pulls it off.
+        for (const r of this.rods) {
+          for (let k = 0; k < 2; k++) {
+            const s = r.j[k];
+            if (!s) continue;
+            const e = r.e[k], o = r.e[1 - k], c = s.p;
+            let ux = o.x - c.x, uy = o.y - c.y, uz = o.z - c.z;
+            const ul = Math.hypot(ux, uy, uz) || 1;
+            ux /= ul; uy /= ul; uz /= ul;
+            const dx = c.x + ux * R - e.x, dy = c.y + uy * R - e.y, dz = c.z + uz * R - e.z;
+            const w = e.w + c.w;
+            const lx = dx / w, ly = dy / w, lz = dz / w;
+            e.x += lx * e.w; e.y += ly * e.w; e.z += lz * e.w;
+            c.x -= lx * c.w; c.y -= ly * c.w; c.z -= lz * c.w;
+            r.tacc[k] -= (lx * ux + ly * uy + lz * uz) / h2;
+          }
+        }
+      }
+      for (const r of this.rods) {
+        for (let k = 0; k < 2; k++) {
+          if (!r.j[k]) continue;
+          r.stress[k] += (r.tacc[k] - r.stress[k]) * 0.05;
+          if (test && r.stress[k] > P.hold) breaks.push([r, k]);
+        }
+      }
+      if (breaks.length) {
+        for (const [r, k] of breaks) {
+          if (!r.j[k]) continue;
+          const e = r.e[k];
+          this.detach(r, k);
+          this.broken++;
+          this.events.push({ t: 'break', x: e.x, y: e.y, z: e.z });
+        }
+        breaks.length = 0;
+      }
+      // joint friction: angle between two rods on one sphere holds until the limit, then slides
+      if (test) {
+        const cap = P.friction * h2;
+        for (const f of this.fric) {
+          const a = this.outer(f.a, f.s), b = this.outer(f.b, f.s);
+          const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
+          const len = Math.hypot(dx, dy, dz);
+          if (len < 1e-9) continue;
+          const w = a.w + b.w;
+          let dl = -(len - f.rest) / w, slid = false;
+          if (dl > cap) { dl = cap; slid = true; } else if (dl < -cap) { dl = -cap; slid = true; }
+          const sx = dx / len * dl, sy = dy / len * dl, sz = dz / len * dl;
+          a.x -= sx * a.w; a.y -= sy * a.w; a.z -= sz * a.w;
+          b.x += sx * b.w; b.y += sy * b.w; b.z += sz * b.w;
+          if (slid) f.rest = len + w * dl;
+        }
+      }
+      this.collide();
+      // ground
+      for (const p of parts) {
+        if (p.y < p.rad) {
+          if (test && p.py >= p.rad - 1e-3 && p.vy < -45) this.events.push({ t: 'impact', v: -p.vy, x: p.x, y: p.y, z: p.z });
+          const pen = p.rad - p.y;
+          p.y = p.rad;
+          if (test) {
+            const tx = p.x - p.px - gdx, tz = p.z - p.pz - gdz, tl = Math.hypot(tx, tz);
+            if (tl < P.mus * pen) { p.x = p.px + gdx; p.z = p.pz + gdz; }
+            else if (tl > 0) { const f = Math.min(P.muk * pen / tl, 1); p.x -= tx * f; p.z -= tz * f; }
+          }
+        }
+      }
+      // velocities
+      const inv = 1 / h;
+      for (const p of parts) {
+        if (!test) { p.vx = p.vy = p.vz = 0; continue; }
+        p.vx = (p.x - p.px) * inv; p.vy = (p.y - p.py) * inv; p.vz = (p.z - p.pz) * inv;
+        const v2 = p.vx * p.vx + p.vy * p.vy + p.vz * p.vz;
+        if (v2 > 640000) { const f = 800 / Math.sqrt(v2); p.vx *= f; p.vy *= f; p.vz *= f; }
+      }
+    }
+    if (test) this.magnets(dt);
+  }
+
+  collide() {
+    const R2 = 2 * R, SRD = R + RR, RRD = 2 * RR;
+    for (const pr of this.pairs) {
+      if (pr[0] === 0) {
+        const a = pr[1].p, b = pr[2].p;
+        const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, d = Math.hypot(dx, dy, dz);
+        if (d >= R2 || d < 1e-9) continue;
+        const dl = (R2 - d) / (a.w + b.w) / d;
+        a.x -= dx * dl * a.w; a.y -= dy * dl * a.w; a.z -= dz * dl * a.w;
+        b.x += dx * dl * b.w; b.y += dy * dl * b.w; b.z += dz * dl * b.w;
+      } else if (pr[0] === 1) {
+        const c = pr[1].p, r = pr[2], a = r.e[0], b = r.e[1];
+        const ex = b.x - a.x, ey = b.y - a.y, ez = b.z - a.z, el = ex * ex + ey * ey + ez * ez;
+        let t = el > 0 ? ((c.x - a.x) * ex + (c.y - a.y) * ey + (c.z - a.z) * ez) / el : 0;
+        t = Math.min(1, Math.max(0, t));
+        const qx = a.x + ex * t, qy = a.y + ey * t, qz = a.z + ez * t;
+        const dx = c.x - qx, dy = c.y - qy, dz = c.z - qz, d = Math.hypot(dx, dy, dz);
+        if (d >= SRD || d < 1e-9) continue;
+        const nx = dx / d, ny = dy / d, nz = dz / d;
+        const w = a.w * (1 - t) * (1 - t) + b.w * t * t + c.w;
+        const dl = (SRD - d) / w;
+        c.x += nx * dl * c.w; c.y += ny * dl * c.w; c.z += nz * dl * c.w;
+        const fa = dl * a.w * (1 - t), fb = dl * b.w * t;
+        a.x -= nx * fa; a.y -= ny * fa; a.z -= nz * fa;
+        b.x -= nx * fb; b.y -= ny * fb; b.z -= nz * fb;
+      } else {
+        const r1 = pr[1], r2 = pr[2], a = r1.e[0], b = r1.e[1], c = r2.e[0], e = r2.e[1];
+        const mx = (a.x + b.x - c.x - e.x) * 0.5, my = (a.y + b.y - c.y - e.y) * 0.5, mz = (a.z + b.z - c.z - e.z) * 0.5;
+        if (mx * mx + my * my + mz * mz > MID_REJECT) continue;
+        segSeg(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, e.x, e.y, e.z);
+        const s = SEG_S, t = SEG_T;
+        const p1x = a.x + (b.x - a.x) * s, p1y = a.y + (b.y - a.y) * s, p1z = a.z + (b.z - a.z) * s;
+        const p2x = c.x + (e.x - c.x) * t, p2y = c.y + (e.y - c.y) * t, p2z = c.z + (e.z - c.z) * t;
+        const dx = p2x - p1x, dy = p2y - p1y, dz = p2z - p1z, d = Math.hypot(dx, dy, dz);
+        if (d >= RRD || d < 1e-9) continue;
+        const nx = dx / d, ny = dy / d, nz = dz / d;
+        const w = a.w * (1 - s) * (1 - s) + b.w * s * s + c.w * (1 - t) * (1 - t) + e.w * t * t;
+        const dl = (RRD - d) / w;
+        const fa = dl * a.w * (1 - s), fb = dl * b.w * s, fc = dl * c.w * (1 - t), fe = dl * e.w * t;
+        a.x -= nx * fa; a.y -= ny * fa; a.z -= nz * fa;
+        b.x -= nx * fb; b.y -= ny * fb; b.z -= nz * fb;
+        c.x += nx * fc; c.y += ny * fc; c.z += nz * fc;
+        e.x += nx * fe; e.y += ny * fe; e.z += nz * fe;
+      }
+    }
+  }
+
+  // free rod ends are pulled toward nearby spheres and snap on when aligned
+  magnets(dt) {
+    const P = this.params, RANGE = 0.8;
+    for (const r of this.rods) {
+      for (let k = 0; k < 2; k++) {
+        if (r.j[k]) continue;
+        const e = r.e[k], o = r.e[1 - k];
+        let rx = e.x - o.x, ry = e.y - o.y, rz = e.z - o.z;
+        const rl = Math.hypot(rx, ry, rz) || 1;
+        rx /= rl; ry /= rl; rz /= rl;
+        for (const s of this.spheres) {
+          const c = s.p;
+          const dx = c.x - e.x, dy = c.y - e.y, dz = c.z - e.z;
+          if (Math.abs(dx) > R + RANGE || Math.abs(dy) > R + RANGE || Math.abs(dz) > R + RANGE) continue;
+          if (r.j[1 - k] === s) continue;
+          if (s === e.last && this.time < e.cool) continue;
+          const d = Math.hypot(dx, dy, dz), gap = d - R;
+          if (gap > RANGE || d < 1e-9) continue;
+          const ux = dx / d, uy = dy / d, uz = dz / d;
+          const al = rx * ux + ry * uy + rz * uz;
+          if (al < 0.5) continue;
+          if (gap < RR + 0.12 && al > 0.8 && this.hasRoom(s, -ux, -uy, -uz)) {
+            this.attach(r, k, s);
+            this.events.push({ t: 'snap', x: e.x, y: e.y, z: e.z });
+            break;
+          }
+          const q = 1 - gap / RANGE;
+          const a = P.hold * 0.15 * q * q * al * dt;
+          e.vx += ux * a * e.w; e.vy += uy * a * e.w; e.vz += uz * a * e.w;
+          c.vx -= ux * a * c.w; c.vy -= uy * a * c.w; c.vz -= uz * a * c.w;
+        }
+      }
+    }
+  }
+
+  height() {
+    let h = 0;
+    for (const s of this.spheres) h = Math.max(h, s.p.y + R);
+    for (const r of this.rods) for (const e of r.e) h = Math.max(h, e.y + RR);
+    return h;
+  }
+
+  kinetic() {
+    let k = 0;
+    for (const p of this.particles()) k += 0.5 * (p.vx * p.vx + p.vy * p.vy + p.vz * p.vz) / p.w;
+    return k;
+  }
+
+  toJSON() {
+    const idx = new Map(this.spheres.map((s, i) => [s, i]));
+    const f = v => Math.round(v * 10000) / 10000;
+    return {
+      format: 'mag-builder', v: 1,
+      spheres: this.spheres.map(s => [f(s.p.x), f(s.p.y), f(s.p.z)]),
+      rods: this.rods.map(r => ({
+        a: [f(r.e[0].x), f(r.e[0].y), f(r.e[0].z)], b: [f(r.e[1].x), f(r.e[1].y), f(r.e[1].z)],
+        ja: r.j[0] ? idx.get(r.j[0]) : null, jb: r.j[1] ? idx.get(r.j[1]) : null, c: r.color,
+      })),
+    };
+  }
+
+  fromJSON(o) {
+    this.clear();
+    const S = o.spheres.map(p => this.addSphere(p[0], p[1], p[2]));
+    for (const q of o.rods) {
+      const r = this.addRod(q.a[0], q.a[1], q.a[2], q.b[0], q.b[1], q.b[2], q.c | 0);
+      if (q.ja != null && S[q.ja]) this.attach(r, 0, S[q.ja]);
+      if (q.jb != null && S[q.jb]) this.attach(r, 1, S[q.jb]);
+    }
+  }
+}
+
+// ---- preset structures: vertices in units of one rod (centre to centre), edges by distance ----
+function restOnFace(V, E) {
+  // rotate a convex structure so one of its triangles lies on the ground (y = min)
+  const adj = new Set(E.map(([a, b]) => a < b ? a + ',' + b : b + ',' + a));
+  const has = (a, b) => adj.has(a < b ? a + ',' + b : b + ',' + a);
+  const n = V.length;
+  for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) for (let c = b + 1; c < n; c++) {
+    if (!has(a, b) || !has(b, c) || !has(a, c)) continue;
+    const A = V[a], B = V[b], C = V[c];
+    const u = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], v = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
+    let nx = u[1] * v[2] - u[2] * v[1], ny = u[2] * v[0] - u[0] * v[2], nz = u[0] * v[1] - u[1] * v[0];
+    const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
+    let pos = 0, neg = 0;
+    for (const P of V) { const d = (P[0] - A[0]) * nx + (P[1] - A[1]) * ny + (P[2] - A[2]) * nz; if (d > 1e-6) pos++; else if (d < -1e-6) neg++; }
+    if (pos && neg) continue;
+    if (pos) { nx = -nx; ny = -ny; nz = -nz; }   // n now points away from the body: make it point down
+    // rotation taking n to (0,-1,0): axis = n x down, Rodrigues
+    let kx = nz, ky = 0, kz = -nx;
+    const sin = Math.hypot(kx, ky, kz), cos = -ny;
+    if (sin < 1e-9) return cos > 0 ? V : V.map(p => [p[0], -p[1], -p[2]]);
+    kx /= sin; ky /= sin; kz /= sin;
+    return V.map(p => {
+      const dot = kx * p[0] + ky * p[1] + kz * p[2];
+      const cx = ky * p[2] - kz * p[1], cy = kz * p[0] - kx * p[2], cz = kx * p[1] - ky * p[0];
+      return [p[0] * cos + cx * sin + kx * dot * (1 - cos), p[1] * cos + cy * sin + ky * dot * (1 - cos), p[2] * cos + cz * sin + kz * dot * (1 - cos)];
+    });
+  }
+  return V;
+}
+
+function edgesByDistance(V, tol = 0.02) {
+  let min = Infinity;
+  for (let i = 0; i < V.length; i++) for (let j = i + 1; j < V.length; j++) min = Math.min(min, Math.hypot(V[i][0] - V[j][0], V[i][1] - V[j][1], V[i][2] - V[j][2]));
+  const E = [];
+  for (let i = 0; i < V.length; i++) for (let j = i + 1; j < V.length; j++) {
+    const d = Math.hypot(V[i][0] - V[j][0], V[i][1] - V[j][1], V[i][2] - V[j][2]);
+    if (Math.abs(d - min) < min * tol) E.push([i, j]);
+  }
+  return { V: V.map(p => p.map(c => c / min)), E };
+}
+
+// polyhedra get turned to rest on a face; lattices are built flat already
+const PRESETS = {
+  'Tetrahedron': () => edgesByDistance([[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]]),
+  'Octahedron': () => edgesByDistance([[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]),
+  'Icosahedron': () => {
+    const g = (1 + Math.sqrt(5)) / 2, V = [];
+    for (const a of [-1, 1]) for (const b of [-g, g]) V.push([0, a, b], [a, b, 0], [b, 0, a]);
+    return edgesByDistance(V);
+  },
+  'Cube (wobbly)': () => {
+    const V = [];
+    for (const x of [0, 1]) for (const y of [0, 1]) for (const z of [0, 1]) V.push([x, y, z]);
+    return edgesByDistance(V);
+  },
+  'Square wall (collapses)': () => {
+    const V = [];
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) V.push([i, j, 0]);
+    return edgesByDistance(V);
+  },
+  'Octet tower': () => {
+    const V = [];
+    for (let i = 0; i <= 2; i++) for (let j = 0; j <= 2; j++) for (let k = 0; k <= 8; k++) if ((i + j + k) % 2 === 0) V.push([i, k, j]);
+    return edgesByDistance(V);
+  },
+  'Octet bridge': () => {
+    const V = [];
+    for (let i = 0; i <= 12; i++) for (let j = 0; j <= 1; j++) for (let k = 0; k <= 1; k++) if ((i + j + k) % 2 === 0) V.push([i, k, j]);
+    return edgesByDistance(V);
+  },
+};
+
+function buildPreset(world, name, colorFn) {
+  let { V, E } = PRESETS[name]();
+  if (!/Octet|wall|Cube/.test(name)) V = restOnFace(V, E);
+  let minY = Infinity, cx = 0, cz = 0;
+  for (const p of V) { minY = Math.min(minY, p[1]); cx += p[0]; cz += p[2]; }
+  cx /= V.length; cz /= V.length;
+  const S = V.map(p => world.addSphere((p[0] - cx) * D, (p[1] - minY) * D + R, (p[2] - cz) * D));
+  E.forEach(([a, b], i) => world.rodBetween(S[a], S[b], colorFn(i)));
+  return S;
+}
+// ==== PHYSICS-END ====
+
+const VERSION = 'v0.1';
+const COLORS = [
+  ['Red', 0xd8262b], ['Blue', 0x1d5fd8], ['Green', 0x22a447], ['Yellow', 0xf4c20d],
+  ['Orange', 0xf26b1d], ['Purple', 0x7b3fc4], ['White', 0xf0efe9], ['Black', 0x1e1e22],
+];
+const MIX = -1;
+const $ = id => document.getElementById(id);
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch { /* storage unavailable */ } },
+};
+
+// ---------------------------------------------------------------- state
+const world = new World();
+let mode = 'build';
+let tool = 'add';
+let colorIdx = MIX;
+let slow = false;
+let quality = store.get('mag-builder-quality') || 'high';
+let muted = store.get('mag-builder-muted') === '1';
+let undoStack = [], redoStack = [];
+let testSnap = null, testStart = 0, lastBreak = -1e9, bestHeight = 0, standing = false;
+let relaxFrames = 0;
+let hover = null;          // picked piece under the cursor
+let addDrag = null;        // {A, x0, y0, moved, target}
+let handDrag = null;       // {plane}
+let mouse = { x: 0, y: 0, nx: 0, ny: 0, shift: false };
+
+// ---------------------------------------------------------------- renderer & scene
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const BG = 0x1d1c20;
+scene.background = new THREE.Color(BG);
+scene.fog = new THREE.Fog(BG, 140, 460);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.6;
+
+const overlay = new THREE.Scene();   // ghosts, dots and highlights, drawn on top
+
+const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.3, 1500);
+camera.position.set(26, 20, 32);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 3, 0);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.mouseButtons = { LEFT: null, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
+controls.minDistance = 5;
+controls.maxDistance = 420;
+controls.maxPolarAngle = Math.PI * 0.495;
+controls.zoomToCursor = true;
+
+const LIGHT_DIR = new THREE.Vector3(0.55, 1, 0.38).normalize();
+const key = new THREE.DirectionalLight(0xfff0dc, 2.7);
+key.castShadow = true;
+key.shadow.bias = -0.0002;
+key.shadow.normalBias = 0.012;
+scene.add(key, key.target);
+const rim = new THREE.DirectionalLight(0xc4d6ff, 0.7);
+rim.position.set(-30, 18, -40);
+scene.add(rim);
+scene.add(new THREE.HemisphereLight(0xe2ebff, 0x3b2b20, 0.35));
+
+// ---------------------------------------------------------------- procedural oak tabletop
+function makeWood() {
+  const N = 1024, planks = 6, ph = N / planks;
+  const col = new Uint8ClampedArray(N * N * 4), rough = new Uint8ClampedArray(N * N * 4);
+  const hash = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  const noise = (x, y) => {
+    const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+    const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  };
+  const fbm = (x, y) => noise(x, y) * 0.5 + noise(x * 2.1, y * 2.1) * 0.25 + noise(x * 4.3, y * 4.3) * 0.125 + noise(x * 8.7, y * 8.7) * 0.0625;
+  const seeds = [], joints = [], tones = [];
+  for (let p = 0; p < planks; p++) { seeds.push(hash(p, 7) * 50); joints.push(Math.floor(hash(p, 11) * N)); tones.push(0.88 + hash(p, 3) * 0.22); }
+  for (let y = 0; y < N; y++) {
+    const p = Math.floor(y / ph), ly = y - p * ph;
+    for (let x = 0; x < N; x++) {
+      const wx = (x + (x < joints[p] ? 0 : 517)) ;
+      const n = fbm(wx * 0.0035 + seeds[p], y * 0.022);
+      const ring = ly * 0.09 + n * 6 + seeds[p];
+      const f = ring - Math.floor(ring);
+      const grain = Math.pow(f, 2.4);
+      const pores = noise(wx * 0.6, y * 0.06) * 0.22 + noise(wx * 0.05, y * 0.9) * 0.08;
+      let t = Math.min(1, grain * 0.55 + pores);
+      let k = tones[p];
+      let seam = 1;
+      if (ly < 2 || ly > ph - 2) seam = 0.45;
+      if (Math.abs(x - joints[p]) < 2) seam = 0.5;
+      const i = (y * N + x) * 4;
+      col[i] = (150 - 62 * t) * k * seam; col[i + 1] = (100 - 46 * t) * k * seam; col[i + 2] = (62 - 30 * t) * k * seam; col[i + 3] = 255;
+      const r = seam < 1 ? 255 : 150 + t * 70;
+      rough[i] = rough[i + 1] = rough[i + 2] = r; rough[i + 3] = 255;
+    }
+  }
+  const tex = (data, srgb) => {
+    const c = document.createElement('canvas'); c.width = c.height = N;
+    c.getContext('2d').putImageData(new ImageData(data, N, N), 0, 0);
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  return { map: tex(col, true), rough: tex(rough, false) };
+}
+const wood = makeWood();
+const FLOOR = 1400, TILE = 70;
+wood.map.repeat.set(FLOOR / TILE, FLOOR / TILE);
+wood.rough.repeat.copy(wood.map.repeat);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(FLOOR, FLOOR).rotateX(-Math.PI / 2),
+  new THREE.MeshStandardMaterial({ map: wood.map, roughnessMap: wood.rough, roughness: 0.85, metalness: 0, envMapIntensity: 0.35 }));
+floor.receiveShadow = true;
+scene.add(floor);
+
+// ---------------------------------------------------------------- pieces (instanced)
+const sphereGeo = new THREE.SphereGeometry(R, 48, 32);
+const HB = L / 2 - CAP;
+const bodyGeo = new THREE.LatheGeometry([
+  new THREE.Vector2(0, -HB), new THREE.Vector2(RR * 0.9, -HB), new THREE.Vector2(RR, -HB + 0.07),
+  new THREE.Vector2(RR, HB - 0.07), new THREE.Vector2(RR * 0.9, HB), new THREE.Vector2(0, HB)], 40);
+const capGeo = new THREE.CylinderGeometry(RR * 0.93, RR * 0.93, CAP, 32);
+const sphereMat = new THREE.MeshPhysicalMaterial({ color: 0xe9e9ec, metalness: 1, roughness: 0.06, envMapIntensity: 1.15 });
+const capMat = new THREE.MeshPhysicalMaterial({ color: 0xc8ccd3, metalness: 1, roughness: 0.25 });
+const bodyMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0, roughness: 0.34, clearcoat: 0.9, clearcoatRoughness: 0.12 });
+const COLOR_OBJ = COLORS.map(c => new THREE.Color(c[1]));
+
+let sphereMesh, bodyMesh, capMesh, capS = 0, capR = 0;
+function makeMeshes(ns, nr) {
+  for (const m of [sphereMesh, bodyMesh, capMesh]) if (m) { scene.remove(m); m.dispose(); }
+  capS = ns; capR = nr;
+  sphereMesh = new THREE.InstancedMesh(sphereGeo, sphereMat, ns);
+  bodyMesh = new THREE.InstancedMesh(bodyGeo, bodyMat, nr);
+  capMesh = new THREE.InstancedMesh(capGeo, capMat, nr * 2);
+  bodyMesh.setColorAt(0, COLOR_OBJ[0]);
+  for (const m of [sphereMesh, bodyMesh, capMesh]) {
+    m.castShadow = m.receiveShadow = true;
+    m.frustumCulled = false;
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    m.count = 0;
+    scene.add(m);
+  }
+  colorsDirty = true;
+}
+let colorsDirty = true;
+makeMeshes(512, 1024);
+
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1),
+  _d = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1);
+
+function rodMatrix(m, ax, ay, az, bx, by, bz, len0) {
+  _d.set(bx - ax, by - ay, bz - az);
+  const len = _d.length() || 1;
+  _d.divideScalar(len);
+  _q.setFromUnitVectors(UP, _d);
+  _p.set((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
+  _s.set(1, len / len0, 1);
+  return m.compose(_p, _q, _s);
+}
+
+function updateInstances() {
+  const S = world.spheres, Rd = world.rods;
+  if (S.length > capS || Rd.length > capR) {
+    let ns = capS, nr = capR;
+    while (S.length > ns) ns *= 2;
+    while (Rd.length > nr) nr *= 2;
+    makeMeshes(ns, nr);
+  }
+  for (let i = 0; i < S.length; i++) { const p = S[i].p; _m.makeTranslation(p.x, p.y, p.z); sphereMesh.setMatrixAt(i, _m); }
+  sphereMesh.count = S.length;
+  for (let i = 0; i < Rd.length; i++) {
+    const a = Rd[i].e[0], b = Rd[i].e[1];
+    rodMatrix(_m, a.x, a.y, a.z, b.x, b.y, b.z, L);
+    bodyMesh.setMatrixAt(i, _m);
+    // caps sit at the two ends, rotation from the body matrix
+    _p.set(a.x + _d.x * CAP / 2, a.y + _d.y * CAP / 2, a.z + _d.z * CAP / 2);
+    capMesh.setMatrixAt(2 * i, _m.compose(_p, _q, ONE));
+    _p.set(b.x - _d.x * CAP / 2, b.y - _d.y * CAP / 2, b.z - _d.z * CAP / 2);
+    capMesh.setMatrixAt(2 * i + 1, _m.compose(_p, _q, ONE));
+    if (colorsDirty) bodyMesh.setColorAt(i, COLOR_OBJ[Rd[i].color] || COLOR_OBJ[0]);
+  }
+  bodyMesh.count = Rd.length;
+  capMesh.count = Rd.length * 2;
+  sphereMesh.instanceMatrix.needsUpdate = bodyMesh.instanceMatrix.needsUpdate = capMesh.instanceMatrix.needsUpdate = true;
+  if (colorsDirty && bodyMesh.instanceColor) bodyMesh.instanceColor.needsUpdate = true;
+  colorsDirty = false;
+}
+
+// ---------------------------------------------------------------- overlay: ghosts, dots, highlights
+const ghostOk = new THREE.MeshBasicMaterial({ color: 0x6dff9a, transparent: true, opacity: 0.38, depthTest: false, depthWrite: false });
+const ghostBad = new THREE.MeshBasicMaterial({ color: 0xff5a4e, transparent: true, opacity: 0.38, depthTest: false, depthWrite: false });
+const dotMat = new THREE.MeshBasicMaterial({ color: 0x48e0ff, transparent: true, opacity: 0.45, depthTest: false, depthWrite: false });
+const dotHot = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthTest: false, depthWrite: false });
+const hiMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, depthTest: false, depthWrite: false });
+const hiDel = new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.4, depthTest: false, depthWrite: false });
+const ghostRodGeo = new THREE.CylinderGeometry(RR, RR, L, 20);
+const ghostSphere = new THREE.Mesh(sphereGeo, ghostOk);
+const ghostRods = [];
+for (let i = 0; i < 10; i++) { const m = new THREE.Mesh(ghostRodGeo, ghostOk); m.matrixAutoUpdate = false; ghostRods.push(m); overlay.add(m); }
+overlay.add(ghostSphere);
+const dotGeo = new THREE.SphereGeometry(0.17, 16, 12);
+const dots = [];
+for (let i = 0; i < 80; i++) { const m = new THREE.Mesh(dotGeo, dotMat); dots.push(m); overlay.add(m); }
+const hiSphere = new THREE.Mesh(new THREE.SphereGeometry(R * 1.22, 32, 20), hiMat);
+const hiRod = new THREE.Mesh(new THREE.CylinderGeometry(RR * 1.5, RR * 1.5, L, 20), hiMat);
+hiRod.matrixAutoUpdate = false;
+overlay.add(hiSphere, hiRod);
+function hideOverlay() {
+  ghostSphere.visible = false; hiSphere.visible = false; hiRod.visible = false;
+  for (const g of ghostRods) g.visible = false;
+  for (const d of dots) d.visible = false;
+}
+hideOverlay();
+
+// little sparks when a joint lets go
+const sparks = [];
+const sparkGeo = new THREE.SphereGeometry(0.07, 6, 4);
+const sparkMat = new THREE.MeshBasicMaterial({ color: 0xfff2c0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+function spawnSparks(x, y, z) {
+  for (let i = 0; i < 10; i++) {
+    const m = new THREE.Mesh(sparkGeo, sparkMat.clone());
+    m.position.set(x, y, z);
+    m.userData.v = new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.8, Math.random() - 0.5).multiplyScalar(30);
+    m.userData.t = 0;
+    sparks.push(m); scene.add(m);
+  }
+}
+function updateSparks(dt) {
+  for (let i = sparks.length - 1; i >= 0; i--) {
+    const m = sparks[i], u = m.userData;
+    u.t += dt; u.v.y -= 400 * dt;
+    m.position.addScaledVector(u.v, dt);
+    m.material.opacity = Math.max(0, 1 - u.t / 0.45);
+    if (u.t > 0.45) { scene.remove(m); m.material.dispose(); sparks.splice(i, 1); }
+  }
+}
+
+// ---------------------------------------------------------------- post-processing / quality
+let composer = null;
+function applyQuality() {
+  const pr = quality === 'high' ? Math.min(devicePixelRatio, 2) : 1;
+  renderer.setPixelRatio(pr);
+  renderer.setSize(innerWidth, innerHeight);
+  const sm = quality === 'high' ? 4096 : 2048;
+  if (key.shadow.mapSize.x !== sm) {
+    key.shadow.mapSize.set(sm, sm);
+    if (key.shadow.map) { key.shadow.map.dispose(); key.shadow.map = null; }
+  }
+  if (composer) { composer.dispose(); composer = null; }
+  if (quality === 'high') {
+    try {
+      const rt = new THREE.WebGLRenderTarget(innerWidth * pr, innerHeight * pr, { type: THREE.HalfFloatType, samples: 4 });
+      composer = new EffectComposer(renderer, rt);
+      composer.setPixelRatio(pr);
+      composer.setSize(innerWidth, innerHeight);
+      composer.addPass(new RenderPass(scene, camera));
+      const ao = new GTAOPass(scene, camera, innerWidth, innerHeight);
+      ao.output = GTAOPass.OUTPUT.Default;
+      ao.blendIntensity = 0.85;
+      ao.updateGtaoMaterial({ radius: 1.4, distanceExponent: 1.6, thickness: 1.2, scale: 1.1, samples: 16, distanceFallOff: 1 });
+      ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16 });
+      composer.addPass(ao);
+      composer.addPass(new OutputPass());
+    } catch (err) {
+      console.warn('Post-processing unavailable, using plain rendering', err);
+      composer = null;
+    }
+  }
+  store.set('mag-builder-quality', quality);
+  $('qualBtn').textContent = 'Quality: ' + (quality === 'high' ? 'High' : 'Low');
+}
+
+function fitShadow() {
+  let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+  for (const s of world.spheres) { const p = s.p; x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); z0 = Math.min(z0, p.z); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); z1 = Math.max(z1, p.z); }
+  for (const r of world.rods) for (const p of r.e) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); z0 = Math.min(z0, p.z); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); z1 = Math.max(z1, p.z); }
+  if (x0 === Infinity) { x0 = y0 = z0 = -5; x1 = y1 = z1 = 5; }
+  const c = new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+  const r = Math.max(8, 0.5 * Math.hypot(x1 - x0, y1 - y0, z1 - z0) + 3);
+  key.position.copy(c).addScaledVector(LIGHT_DIR, r + 80);
+  key.target.position.copy(c);
+  key.target.updateMatrixWorld();
+  const cam = key.shadow.camera;
+  cam.left = cam.bottom = -r; cam.right = cam.top = r;
+  cam.near = 1; cam.far = 2 * r + 170;
+  cam.updateProjectionMatrix();
+  return { c, r };
+}
+
+// ---------------------------------------------------------------- sound (synthesised, no files)
+const sfx = {
+  ctx: null, buf: null, lastImpact: 0,
+  ensure() {
+    if (!this.ctx) {
+      try {
+        this.ctx = new AudioContext();
+        const n = this.ctx.sampleRate * 0.2;
+        this.buf = this.ctx.createBuffer(1, n, this.ctx.sampleRate);
+        const d = this.buf.getChannelData(0);
+        for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      } catch { this.ctx = null; }
+    }
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+  },
+  tone(freq, dur, vol, type = 'sine') {
+    if (muted || !this.ctx) return;
+    const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(this.ctx.destination); o.start(t); o.stop(t + dur + 0.02);
+  },
+  noise(dur, vol, freq, q) {
+    if (muted || !this.ctx) return;
+    const t = this.ctx.currentTime, s = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+    s.buffer = this.buf; s.playbackRate.value = 0.8 + Math.random() * 0.4;
+    f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f).connect(g).connect(this.ctx.destination); s.start(t); s.stop(t + dur + 0.02);
+  },
+  snap() { this.noise(0.035, 0.5, 5200, 2.5); this.tone(2900 * (0.94 + Math.random() * 0.12), 0.07, 0.1); this.tone(160, 0.05, 0.22); },
+  brk() { this.noise(0.06, 0.45, 2300, 2); this.tone(1250 * (0.9 + Math.random() * 0.2), 0.1, 0.1, 'triangle'); },
+  impact(v) {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    if (now - this.lastImpact < 0.03) return;
+    this.lastImpact = now;
+    this.noise(0.03, Math.min(0.3, v / 1400), 3200 + Math.random() * 3500, 4);
+  },
+};
+
+// ---------------------------------------------------------------- picking
+const raycaster = new THREE.Raycaster();
+const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+function setRay() {
+  raycaster.setFromCamera(new THREE.Vector2(mouse.nx, mouse.ny), camera);
+  return raycaster.ray;
+}
+function pick(ray) {
+  const o = ray.origin, d = ray.direction;
+  let best = null, bt = Infinity;
+  for (const s of world.spheres) {
+    const p = s.p, ox = o.x - p.x, oy = o.y - p.y, oz = o.z - p.z;
+    const b = ox * d.x + oy * d.y + oz * d.z, c = ox * ox + oy * oy + oz * oz - (R * 1.15) ** 2, disc = b * b - c;
+    if (disc < 0) continue;
+    const t = -b - Math.sqrt(disc);
+    if (t > 0 && t < bt) { bt = t; best = { kind: 'sphere', s, t }; }
+  }
+  const FAR = 3000;
+  for (const r of world.rods) {
+    const a = r.e[0], b = r.e[1];
+    segSeg(o.x, o.y, o.z, o.x + d.x * FAR, o.y + d.y * FAR, o.z + d.z * FAR, a.x, a.y, a.z, b.x, b.y, b.z);
+    const t = SEG_S * FAR, u = SEG_T;
+    const qx = a.x + (b.x - a.x) * u - (o.x + d.x * t), qy = a.y + (b.y - a.y) * u - (o.y + d.y * t), qz = a.z + (b.z - a.z) * u - (o.z + d.z * t);
+    if (Math.hypot(qx, qy, qz) > RR * 1.6 || t >= bt) continue;
+    bt = t;
+    const k = u < 0.5 ? 0 : 1;
+    best = (!r.j[k] && (u < 0.22 || u > 0.78)) ? { kind: 'end', r, k, t } : { kind: 'rod', r, t, u };
+  }
+  return best;
+}
+function groundHit(ray) {
+  const p = new THREE.Vector3();
+  return ray.intersectPlane(groundPlane, p) ? p : null;
+}
+function toScreen(x, y, z) {
+  _p.set(x, y, z).project(camera);
+  return [(_p.x + 1) / 2 * innerWidth, (1 - _p.y) / 2 * innerHeight, _p.z];
+}
+
+// ---------------------------------------------------------------- building helpers
+const nextColor = () => colorIdx === MIX ? Math.floor(Math.random() * 6) : colorIdx;
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+const V3 = p => new THREE.Vector3(p.x, p.y, p.z);
+
+function neighbours(A) {
+  const out = [];
+  for (const r of A.rods) { const o = r.j[0] === A ? r.j[1] : r.j[0]; if (o) out.push(o); }
+  return out;
+}
+
+// would a new sphere at P overlap anything (except `except`)?
+function sphereFree(P, except) {
+  if (P.y < R - 0.05) return false;
+  for (const s of world.spheres) if (s !== except && dist(s.p, P) < 2 * R + 0.25) return false;
+  for (const r of world.rods) {
+    const a = r.e[0], b = r.e[1];
+    const ex = b.x - a.x, ey = b.y - a.y, ez = b.z - a.z, el = ex * ex + ey * ey + ez * ez;
+    let t = ((P.x - a.x) * ex + (P.y - a.y) * ey + (P.z - a.z) * ez) / el;
+    t = Math.min(1, Math.max(0, t));
+    if (Math.hypot(a.x + ex * t - P.x, a.y + ey * t - P.y, a.z + ez * t - P.z) < R + RR + 0.1) return false;
+  }
+  return true;
+}
+
+// spheres one rod away from a new sphere at P (not A) that can take a rod toward it
+function autoTargets(P, A) {
+  const out = [], dirs = [];
+  const dA = V3(A.p).sub(P).normalize();
+  dirs.push(dA);
+  for (const X of world.spheres) {
+    if (X === A) continue;
+    const dd = dist(X.p, P);
+    if (Math.abs(dd - D) > 0.3) continue;
+    const u = V3(X.p).sub(P).normalize();
+    if (!world.hasRoom(X, -u.x, -u.y, -u.z)) continue;
+    if (dirs.some(v => v.dot(u) > COS_MIN)) continue;
+    dirs.push(u); out.push(X);
+  }
+  return out;
+}
+
+// smart spots around sphere A: bridges to existing spheres, tetrahedron apexes, triangle completions, axes
+function candidatesFor(A) {
+  const c = V3(A.p), out = [];
+  const push = (P, kind, target) => {
+    if (out.some(o => o.P.distanceTo(P) < 0.4)) return;
+    const u = P.clone().sub(c).normalize();
+    if (!world.hasRoom(A, u.x, u.y, u.z)) return;
+    if (kind === 'bridge') { if (!world.hasRoom(target, -u.x, -u.y, -u.z)) return; }
+    else if (!sphereFree(P, null)) return;
+    out.push({ P, kind, target, u });
+  };
+  for (const X of world.spheres) {
+    if (X === A || world.connected(A, X)) continue;
+    if (Math.abs(dist(X.p, A.p) - D) < 0.45) push(V3(X.p), 'bridge', X);
+  }
+  const nb = neighbours(A);
+  for (let i = 0; i < nb.length; i++) for (let j = i + 1; j < nb.length; j++) {
+    const B = V3(nb[i].p), C = V3(nb[j].p);
+    if (Math.abs(B.distanceTo(C) - D) > 0.35) continue;
+    const g = c.clone().add(B).add(C).divideScalar(3);
+    const n = B.clone().sub(c).cross(C.clone().sub(c)).normalize().multiplyScalar(D * Math.sqrt(2 / 3));
+    push(g.clone().add(n), 'snap'); push(g.clone().sub(n), 'snap');
+  }
+  for (const Bs of nb) {
+    const B = V3(Bs.p), u = B.clone().sub(c).normalize();
+    let v = UP.clone().addScaledVector(u, -u.dot(UP));
+    if (v.lengthSq() < 1e-4) v.set(1, 0, 0).addScaledVector(u, -u.x);
+    v.normalize();
+    const w = u.clone().cross(v);
+    const M = c.clone().addScaledVector(u, D / 2), rho = D * Math.sqrt(3) / 2;
+    for (let k = 0; k < 6; k++) {
+      const th = k * Math.PI / 3;
+      push(M.clone().addScaledVector(v, rho * Math.cos(th)).addScaledVector(w, rho * Math.sin(th)), 'snap');
+    }
+  }
+  for (const a of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) push(c.clone().add(new THREE.Vector3(...a).multiplyScalar(D)), 'snap');
+  return out;
+}
+
+// raw target from the mouse: on the camera-facing plane through A, one rod away
+function rawTarget(A) {
+  const c = V3(A.p), ray = setRay();
+  const n = new THREE.Vector3(); camera.getWorldDirection(n);
+  const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(n, c);
+  const h = new THREE.Vector3();
+  if (!ray.intersectPlane(plane, h)) return null;
+  const u = h.sub(c);
+  if (u.length() < 0.3) return null;
+  u.normalize();
+  const P = c.clone().addScaledVector(u, D);
+  if (P.y < R) {      // keep it on the table: flatten the direction instead of pointing into the wood
+    const dy = R - c.y;
+    const hz = Math.sqrt(Math.max(0, D * D - dy * dy)), hl = Math.hypot(u.x, u.z) || 1;
+    P.set(c.x + u.x / hl * hz, R, c.z + u.z / hl * hz);
+  }
+  return P;
+}
+
+function chooseTarget(A, cands) {
+  let best = null, bd = 34;
+  for (const k of cands) {
+    const [sx, sy] = toScreen(k.P.x, k.P.y, k.P.z);
+    const d = Math.hypot(sx - mouse.x, sy - mouse.y);
+    if (d < bd) { bd = d; best = k; }
+  }
+  if (best) return best;
+  const P = rawTarget(A);
+  if (!P) return null;
+  const u = P.clone().sub(V3(A.p)).normalize();
+  return { P, kind: 'raw', u, ok: world.hasRoom(A, u.x, u.y, u.z) && sphereFree(P, null) };
+}
+
+function showGhostRod(m, a, b, mat) {
+  rodMatrix(m.matrix, a.x, a.y, a.z, b.x, b.y, b.z, L);
+  m.material = mat; m.visible = true;
+}
+
+function previewAdd() {
+  hideOverlay();
+  const A = addDrag.A, cands = addDrag.cands;
+  let i = 0;
+  const tgt = addDrag.moved ? chooseTarget(A, cands) : null;
+  for (const k of cands) {
+    if (i >= dots.length) break;
+    const d = dots[i++];
+    d.position.copy(k.P); d.visible = true;
+    d.material = k === tgt ? dotHot : dotMat;
+    d.scale.setScalar(k.kind === 'bridge' ? 1.6 : 1);
+  }
+  addDrag.target = tgt;
+  if (!tgt) return;
+  const ok = tgt.kind === 'bridge' || tgt.kind === 'snap' || tgt.ok;
+  const mat = ok ? ghostOk : ghostBad;
+  const c = V3(A.p);
+  const a = c.clone().addScaledVector(tgt.u, R), b = c.clone().addScaledVector(tgt.u, R + L);
+  if (tgt.kind === 'bridge') {
+    const mid = c.clone().add(tgt.P).multiplyScalar(0.5);
+    showGhostRod(ghostRods[0], mid.clone().addScaledVector(tgt.u, -L / 2), mid.clone().addScaledVector(tgt.u, L / 2), mat);
+    hiSphere.position.copy(tgt.P); hiSphere.material = hiMat; hiSphere.visible = true;
+    return;
+  }
+  showGhostRod(ghostRods[0], a, b, mat);
+  if (mouse.shift) return;
+  ghostSphere.position.copy(tgt.P); ghostSphere.material = mat; ghostSphere.visible = true;
+  if (ok && $('autoBridge').checked) {
+    autoTargets(tgt.P, A).slice(0, ghostRods.length - 1).forEach((X, j) => {
+      const u = V3(X.p).sub(tgt.P).normalize(), mid = tgt.P.clone().add(V3(X.p)).multiplyScalar(0.5);
+      showGhostRod(ghostRods[j + 1], mid.clone().addScaledVector(u, -L / 2), mid.clone().addScaledVector(u, L / 2), ghostOk);
+    });
+  }
+}
+
+function place(A, tgt, rodOnly) {
+  if (!tgt) return false;
+  const ok = tgt.kind === 'bridge' || tgt.kind === 'snap' || tgt.ok;
+  if (!ok) { flash('No room there'); return false; }
+  pushUndo();
+  if (tgt.kind === 'bridge') world.rodBetween(A, tgt.target, nextColor());
+  else if (rodOnly) world.rodFrom(A, tgt.u.x, tgt.u.y, tgt.u.z, nextColor());
+  else {
+    const S = world.addSphere(tgt.P.x, tgt.P.y, tgt.P.z);
+    world.rodBetween(A, S, nextColor());
+    if ($('autoBridge').checked) for (const X of autoTargets(tgt.P, A)) world.rodBetween(S, X, nextColor());
+  }
+  sfx.snap();
+  changed();
+  return true;
+}
+
+function clickSphere(A, point) {
+  // rod out of the clicked spot; snaps to a smart spot within ~25 degrees
+  const c = V3(A.p), n = point.clone().sub(c).normalize();
+  let tgt = null, bestDot = Math.cos(25 * Math.PI / 180);
+  for (const k of candidatesFor(A)) { const dd = k.u.dot(n); if (dd > bestDot) { bestDot = dd; tgt = k; } }
+  if (!tgt) {
+    const P = c.clone().addScaledVector(n, D);
+    tgt = { P, kind: 'raw', u: n, ok: world.hasRoom(A, n.x, n.y, n.z) && sphereFree(P, null) };
+  }
+  place(A, tgt, mouse.shift);
+}
+
+function dropSphereOnTable(h) {
+  const P = new THREE.Vector3(h.x, R, h.z);
+  if (!sphereFree(P, null)) { flash('No room there'); return; }
+  pushUndo();
+  const S = world.addSphere(P.x, P.y, P.z);
+  if ($('autoBridge').checked) {
+    const dirs = [];
+    for (const X of world.spheres) {
+      if (X === S || Math.abs(dist(X.p, P) - D) > 0.3) continue;
+      const u = V3(X.p).sub(P).normalize();
+      if (!world.hasRoom(X, -u.x, -u.y, -u.z) || dirs.some(v => v.dot(u) > COS_MIN)) continue;
+      dirs.push(u); world.rodBetween(S, X, nextColor());
+    }
+  }
+  sfx.snap(); changed();
+}
+
+function capFreeEnd(r, k) {
+  const e = r.e[k], o = r.e[1 - k];
+  const u = V3(e).sub(V3(o)).normalize();
+  const P = V3(e).addScaledVector(u, R);
+  if (P.y < R - 0.05 || world.spheres.some(s => dist(s.p, P) < 2 * R + 0.2)) { flash('No room there'); return; }
+  pushUndo();
+  const S = world.addSphere(P.x, P.y, P.z);
+  world.attach(r, k, S);
+  sfx.snap(); changed();
+}
+
+// test mode toy: drop a sphere with a rod hanging under it; the free end snaps onto whatever it hits
+function dropPiece(x, z) {
+  const y = world.height() + 8;
+  const S = world.addSphere(x, y + L + 2 * R, z);
+  const tx = (Math.random() - 0.5) * 0.3, tz = (Math.random() - 0.5) * 0.3, l = Math.hypot(tx, 1, tz);
+  world.rodFrom(S, tx / l, -1 / l, tz / l, nextColor());
+  colorsDirty = true;
+}
+
+// ---------------------------------------------------------------- undo, save, presets
+function snapshot() { return JSON.stringify(world.toJSON()); }
+function pushUndo() { undoStack.push(snapshot()); if (undoStack.length > 200) undoStack.shift(); redoStack = []; }
+function restore(json) { world.fromJSON(JSON.parse(json)); hover = null; addDrag = null; handDrag = null; changed(false); }
+function undo() { if (mode !== 'build' || !undoStack.length) return; redoStack.push(snapshot()); restore(undoStack.pop()); }
+function redo() { if (mode !== 'build' || !redoStack.length) return; undoStack.push(snapshot()); restore(redoStack.pop()); }
+let saveTimer = 0;
+function changed(save = true) {
+  colorsDirty = true;
+  relaxFrames = 90;
+  if (save && mode === 'build') { clearTimeout(saveTimer); saveTimer = setTimeout(() => store.set('mag-builder-structure', snapshot()), 400); }
+}
+
+function loadPreset(name) {
+  if (!PRESETS[name]) return;
+  setMode('build');
+  pushUndo();
+  world.clear();
+  const c = colorIdx;
+  buildPreset(world, name, i => c === MIX ? i % 6 : c);
+  changed();
+  frameAll();
+  flash(name);
+}
+
+function saveFile() {
+  const blob = new Blob([JSON.stringify(mode === 'test' ? JSON.parse(testSnap) : world.toJSON(), null, 1)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'mag-builder-structure.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$('file').addEventListener('change', async ev => {
+  const f = ev.target.files[0];
+  ev.target.value = '';
+  if (!f) return;
+  try {
+    const o = JSON.parse(await f.text());
+    if (o.format !== 'mag-builder' || !Array.isArray(o.spheres) || !Array.isArray(o.rods)) throw new Error('not a MAG BUILDER file');
+    setMode('build'); pushUndo(); world.fromJSON(o); changed(); frameAll(); flash('Loaded');
+  } catch (err) { flash('Cannot load: ' + err.message); }
+});
+
+// ---------------------------------------------------------------- modes
+function setMode(m) {
+  if (m === mode) return;
+  if (m === 'test') {
+    testSnap = snapshot();
+    world.startTest();
+    testStart = world.time; lastBreak = -1e9; standing = false;
+  } else {
+    world.shakeAmp = 0;
+    restore(testSnap);
+  }
+  mode = m;
+  if (mode === 'build') world.drag = null;
+  handDrag = null; addDrag = null;
+  updateUI();
+}
+function restartTest() {
+  if (mode !== 'test') return;
+  world.fromJSON(JSON.parse(testSnap));
+  world.startTest();
+  testStart = world.time; lastBreak = -1e9; standing = false;
+  hover = null; handDrag = null; colorsDirty = true;
+}
+
+function frameAll() {
+  const { c, r } = fitShadow();
+  const dir = camera.position.clone().sub(controls.target).normalize();
+  controls.target.copy(c);
+  camera.position.copy(c).addScaledVector(dir, Math.max(16, r * 2.6));
+}
+
+// ---------------------------------------------------------------- UI
+$('ver').textContent = VERSION;
+const sw = $('swatches');
+const addSwatch = (i, css, title) => {
+  const d = document.createElement('div');
+  d.className = 'sw' + (i === MIX ? ' mix' : '');
+  if (css) d.style.background = css;
+  d.title = title; d.dataset.i = i;
+  d.onclick = () => { colorIdx = i; updateUI(); };
+  sw.appendChild(d);
+};
+addSwatch(MIX, null, 'Mixed colours');
+COLORS.forEach((c, i) => addSwatch(i, '#' + c[1].toString(16).padStart(6, '0'), c[0]));
+for (const name of Object.keys(PRESETS)) { const o = document.createElement('option'); o.value = o.textContent = name; $('preset').appendChild(o); }
+$('preset').onchange = e => { loadPreset(e.target.value); e.target.value = ''; e.target.blur(); };
+document.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => { tool = b.dataset.tool; updateUI(); });
+$('modeBtn').onclick = () => setMode(mode === 'build' ? 'test' : 'build');
+$('undoBtn').onclick = undo;
+$('redoBtn').onclick = redo;
+$('clearBtn').onclick = () => { setMode('build'); pushUndo(); world.clear(); changed(); };
+$('saveBtn').onclick = saveFile;
+$('loadBtn').onclick = () => $('file').click();
+$('qualBtn').onclick = () => { quality = quality === 'high' ? 'low' : 'high'; applyQuality(); };
+$('soundBtn').onclick = () => { muted = !muted; store.set('mag-builder-muted', muted ? '1' : '0'); updateUI(); };
+$('helpBtn').onclick = () => $('help').classList.toggle('hidden');
+$('help').onclick = e => { if (e.target === $('help')) $('help').classList.add('hidden'); };
+const hold = $('hold'), fric = $('fric');
+hold.oninput = () => { world.params.hold = hold.value * 1e5; $('holdV').textContent = (+hold.value).toFixed(1) + ' N'; store.set('mag-builder-hold', hold.value); };
+fric.oninput = () => { world.params.friction = +fric.value; $('fricV').textContent = (fric.value / 1e5).toFixed(3) + ' N'; store.set('mag-builder-fric', fric.value); };
+hold.value = store.get('mag-builder-hold') || hold.value;
+fric.value = store.get('mag-builder-fric') || fric.value;
+hold.oninput(); fric.oninput();
+for (const el of document.querySelectorAll('button, input, select')) el.addEventListener('keydown', e => { if (e.key === ' ') e.preventDefault(); });
+
+function updateUI() {
+  const mb = $('modeBtn');
+  mb.className = mode;
+  mb.innerHTML = mode === 'build' ? 'BUILD<small>Space: test with gravity</small>' : 'TEST<small>Space: back to build · R: restart</small>';
+  document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === tool));
+  document.querySelectorAll('.sw').forEach(d => d.classList.toggle('on', +d.dataset.i === colorIdx));
+  $('soundBtn').textContent = muted ? 'Sound: off' : 'Sound: on';
+  $('standing').classList.toggle('hidden', mode !== 'test');
+  updateHint();
+}
+function updateHint() {
+  let h;
+  if (mode === 'test') {
+    h = tool === 'hand' ? 'Grab and pull pieces' : tool === 'add' ? 'Click to drop a piece from above' : 'Delete works in build mode';
+    h += ' · R restart · T slow motion' + (slow ? ' (on)' : '') + ' · hold K to shake · Space: build';
+  } else if (tool === 'add') h = 'Drag out of a sphere to add a rod · Shift: rod only · click the table: new sphere · click a free end: cap it';
+  else if (tool === 'hand') h = 'Drag pieces to reshape the structure · Space: test with gravity';
+  else h = 'Click a piece to remove it · Ctrl+Z undoes';
+  $('hint').textContent = h;
+}
+let toastTimer = 0;
+function flash(text) {
+  const t = $('toast');
+  t.textContent = text; t.style.opacity = 1;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.opacity = 0, 1100);
+}
+
+// ---------------------------------------------------------------- input
+const cv = renderer.domElement;
+function readMouse(e) {
+  mouse.x = e.clientX; mouse.y = e.clientY;
+  mouse.nx = e.clientX / innerWidth * 2 - 1; mouse.ny = -(e.clientY / innerHeight) * 2 + 1;
+  mouse.shift = e.shiftKey;
+}
+function startHand(h) {
+  let p = null;
+  if (h.kind === 'sphere') p = h.s.p;
+  else if (h.kind === 'end') p = h.r.e[h.k];
+  else p = h.r.e[h.u < 0.5 ? 0 : 1];
+  if (mode === 'build') pushUndo();
+  const n = new THREE.Vector3(); camera.getWorldDirection(n);
+  handDrag = { plane: new THREE.Plane().setFromNormalAndCoplanarPoint(n, V3(p)) };
+  world.drag = { p, x: p.x, y: p.y, z: p.z };
+  cv.style.cursor = 'grabbing';
+}
+cv.addEventListener('pointerdown', e => {
+  readMouse(e);
+  sfx.ensure();
+  if (e.button !== 0) return;
+  const ray = setRay(), h = pick(ray);
+  if (tool === 'hand') { if (h) { startHand(h); cv.setPointerCapture(e.pointerId); } return; }
+  if (mode === 'test') {
+    if (tool === 'add') { const g = groundHit(ray); const p = h ? ray.at(h.t, new THREE.Vector3()) : g; if (p) dropPiece(p.x, p.z); }
+    return;
+  }
+  if (tool === 'del') {
+    if (!h) return;
+    pushUndo();
+    if (h.kind === 'sphere') world.removeSphere(h.s); else world.removeRod(h.r);
+    sfx.brk(); hover = null; changed();
+    return;
+  }
+  // add tool
+  if (h && h.kind === 'sphere') {
+    addDrag = { A: h.s, x0: mouse.x, y0: mouse.y, moved: false, cands: candidatesFor(h.s), point: ray.at(h.t, new THREE.Vector3()) };
+    cv.setPointerCapture(e.pointerId);
+    previewAdd();
+  } else if (h && h.kind === 'end') capFreeEnd(h.r, h.k);
+  else if (!h) { const g = groundHit(ray); if (g) dropSphereOnTable(g); }
+});
+cv.addEventListener('pointermove', e => {
+  readMouse(e);
+  if (world.drag && handDrag) {
+    const p = new THREE.Vector3();
+    if (setRay().intersectPlane(handDrag.plane, p)) { world.drag.x = p.x; world.drag.y = Math.max(p.y, 0.2); world.drag.z = p.z; relaxFrames = 90; }
+    return;
+  }
+  if (addDrag) {
+    if (Math.hypot(mouse.x - addDrag.x0, mouse.y - addDrag.y0) > 8) addDrag.moved = true;
+    previewAdd();
+    return;
+  }
+  hover = pick(setRay());
+});
+cv.addEventListener('pointerup', e => {
+  readMouse(e);
+  if (handDrag) { world.drag = null; handDrag = null; cv.style.cursor = ''; changed(); return; }
+  if (addDrag) {
+    const d = addDrag; addDrag = null;
+    if (d.moved) place(d.A, d.target, mouse.shift); else clickSphere(d.A, d.point);
+    hideOverlay();
+    hover = pick(setRay());
+  }
+});
+cv.addEventListener('pointerleave', () => { if (!addDrag && !handDrag) hover = null; });
+
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'SELECT') return;
+  const k = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); redo(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (k === ' ') { e.preventDefault(); sfx.ensure(); setMode(mode === 'build' ? 'test' : 'build'); }
+  else if (k === '1' || k === '2' || k === '3') { tool = ['add', 'hand', 'del'][+k - 1]; updateUI(); }
+  else if (k === 'c') { colorIdx = colorIdx + 1 >= COLORS.length ? MIX : colorIdx + 1; updateUI(); }
+  else if (k === 'delete' || k === 'backspace') {
+    if (mode === 'build' && hover) { pushUndo(); if (hover.kind === 'sphere') world.removeSphere(hover.s); else world.removeRod(hover.r); hover = null; sfx.brk(); changed(); }
+  }
+  else if (k === 'f') frameAll();
+  else if (k === 'r') restartTest();
+  else if (k === 't') { slow = !slow; updateHint(); flash(slow ? 'Slow motion' : 'Normal speed'); }
+  else if (k === 'k') { if (mode === 'test') world.shakeAmp = 0.35; }
+  else if (k === 'h') $('help').classList.toggle('hidden');
+  else if (k === 'escape') { $('help').classList.add('hidden'); addDrag = null; hideOverlay(); }
+  else if (k === 'q') { quality = quality === 'high' ? 'low' : 'high'; applyQuality(); flash('Quality: ' + quality); }
+  else if (k === 'm') $('soundBtn').onclick();
+  else if (k === 'tab') { e.preventDefault(); for (const id of ['panel', 'stats', 'hint']) $(id).classList.toggle('hidden'); }
+});
+addEventListener('keyup', e => { if (e.key.toLowerCase() === 'k') world.shakeAmp = 0; });
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  applyQuality();
+});
+
+// ---------------------------------------------------------------- main loop
+let acc = 0, last = performance.now(), fps = 60, physMs = 0, hudT = 0;
+function physicsStep(dt) {
+  const n = world.spheres.length + world.rods.length * 2;
+  if (mode === 'test') world.params.substeps = n > 1400 ? 8 : n > 700 ? 12 : 16;
+  else world.params.substeps = 6;
+  world.step(dt, mode);
+}
+function handleEvents() {
+  let impacts = 0;
+  for (const ev of world.events) {
+    if (ev.t === 'break') { sfx.brk(); spawnSparks(ev.x, ev.y, ev.z); lastBreak = world.time; colorsDirty = true; }
+    else if (ev.t === 'snap') { sfx.snap(); colorsDirty = true; }
+    else if (ev.t === 'impact' && impacts++ < 3) sfx.impact(ev.v);
+  }
+  world.events.length = 0;
+}
+function updateHover() {
+  if (addDrag) return;
+  hideOverlay();
+  if (!hover || handDrag) return;
+  const mat = tool === 'del' && mode === 'build' ? hiDel : hiMat;
+  if (hover.kind === 'sphere') {
+    hiSphere.position.copy(V3(hover.s.p)); hiSphere.material = mat; hiSphere.visible = true;
+    if (tool === 'add' && mode === 'build') ghostSphere.visible = false;
+  } else {
+    const a = hover.r.e[0], b = hover.r.e[1];
+    rodMatrix(hiRod.matrix, a.x, a.y, a.z, b.x, b.y, b.z, L);
+    hiRod.material = mat; hiRod.visible = true;
+  }
+}
+function updateHUD(dt) {
+  hudT += dt;
+  if (hudT < 0.15) return;
+  hudT = 0;
+  const h = world.height();
+  $('sS').textContent = world.spheres.length;
+  $('sR').textContent = world.rods.length;
+  $('sH').textContent = world.spheres.length || world.rods.length ? h.toFixed(1) + ' cm' : '–';
+  $('sB').textContent = bestHeight ? bestHeight.toFixed(1) + ' cm' : '–';
+  $('sX').textContent = mode === 'test' ? world.broken : '–';
+  $('sF').textContent = Math.round(fps) + ' · ' + physMs.toFixed(1) + ' ms';
+  if (mode === 'test') {
+    let mass = 0;
+    for (const p of world.particles()) mass += 1 / p.w;
+    const vrms = mass ? Math.sqrt(2 * world.kinetic() / mass) : 0;
+    const t = world.time - testStart;
+    const was = standing;
+    standing = world.spheres.length > 0 && t > 3 && world.time - lastBreak > 2 && vrms < 0.8;
+    const el = $('standing');
+    if (standing) {
+      el.className = 'yes';
+      el.textContent = 'STANDING · ' + h.toFixed(1) + ' cm';
+      if (h > bestHeight + 0.05) { bestHeight = h; store.set('mag-builder-best', String(bestHeight)); if (!was) flash('New record ' + h.toFixed(1) + ' cm'); }
+    } else {
+      el.className = 'no';
+      el.textContent = t < 3 ? 'Testing… ' + Math.max(0, 3 - t).toFixed(1) + ' s' : vrms >= 0.8 ? 'Moving…' : 'Settling…';
+    }
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
+  const t0 = performance.now();
+  if (mode === 'test') {
+    acc += dt * (slow ? 0.25 : 1);
+    let n = 0;
+    while (acc >= 1 / 60 && n < 3) { physicsStep(1 / 60); acc -= 1 / 60; n++; }
+    if (n === 3) acc = 0;
+  } else if (relaxFrames > 0 || world.drag) {
+    physicsStep(1 / 60);
+    relaxFrames--;
+  }
+  physMs += (performance.now() - t0 - physMs) * 0.1;
+  handleEvents();
+  updateSparks(dt);
+  updateInstances();
+  updateHover();
+  fitShadow();
+  controls.update();
+  updateHUD(dt);
+  if (composer) composer.render(); else renderer.render(scene, camera);
+  renderer.autoClear = false;
+  renderer.clearDepth();
+  renderer.render(overlay, camera);
+  renderer.autoClear = true;
+}
+
+// ---------------------------------------------------------------- start
+bestHeight = +(store.get('mag-builder-best') || 0);
+const saved = store.get('mag-builder-structure');
+let restored = false;
+if (saved) { try { world.fromJSON(JSON.parse(saved)); restored = world.spheres.length > 0; } catch { world.clear(); } }
+if (!restored) buildPreset(world, 'Tetrahedron', i => i % 6);
+applyQuality();
+updateUI();
+changed(false);
+frameAll();
+$('loading').classList.add('hidden');
+for (const id of ['panel', 'stats', 'hint']) $(id).classList.remove('hidden');
+window.__mag = { world, setMode, loadPreset, camera, controls, frameAll, get mode() { return mode; } };
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
