@@ -71,7 +71,7 @@
 
 <div id="panel" class="hidden">
   <div class="title">MAG BUILDER<span class="ver" id="ver"></span></div>
-  <div id="modeBtn" class="build">BUILD<small>Space: test with gravity</small></div>
+  <div id="modeBtn" class="build">BUILD<small>Space: test and score</small></div>
   <div class="row tools">
     <button data-tool="add" title="Rod and sphere together">Add<kbd>1</kbd></button>
     <button data-tool="rod" title="A rod on its own">Rod<kbd>2</kbd></button>
@@ -82,12 +82,13 @@
   <div class="label"><span>Rod colour</span><kbd>C</kbd></div>
   <div class="swatches" id="swatches"></div>
   <label class="chk"><input type="checkbox" id="autoBridge" checked> Auto-bridge new spheres</label>
+  <label class="chk"><input type="checkbox" id="gravBuild" checked> Gravity while building<kbd>G</kbd></label>
   <div class="label"><span>Presets</span></div>
   <select id="preset"><option value="">Load a preset…</option></select>
   <div class="label"><span>Magnet strength</span><span id="holdV"></span></div>
   <input type="range" id="hold" min="0.3" max="4" step="0.1" value="1.5">
-  <div class="label"><span>Joint friction</span><span id="fricV"></span></div>
-  <input type="range" id="fric" min="0" max="30000" step="500" value="5000">
+  <div class="label"><span>Joint grip</span><span id="gripV"></span></div>
+  <input type="range" id="grip" min="0" max="200000" step="5000" value="55000">
   <div class="label"><span>Edit</span></div>
   <div class="row">
     <button id="undoBtn">Undo</button><button id="redoBtn">Redo</button><button id="clearBtn">Clear</button>
@@ -116,8 +117,9 @@
 
 <div id="help" class="hidden"><div class="box">
   <h2>MAG BUILDER</h2>
-  Build with magnetic rods and steel spheres, then switch gravity on and see whether it stands.
-  Triangles are rigid; squares only hold by friction at the joints, and a joint pulls apart when the
+  Build with magnetic rods and steel spheres under real gravity, then test whether it stands.
+  Triangles are rigid. Elsewhere each joint grips its rod only up to a bending limit: a single rod
+  sticking out sideways stays up, two or more in a row fold down. A joint pulls apart when the
   force is greater than the magnet can hold.
   <h3>Build mode</h3>
   <table>
@@ -134,14 +136,15 @@
     <tr><td>Sphere tool</td><td>click the table: a loose sphere; click a free rod end: a sphere on it. Free rod ends touching a new sphere stick to it</td></tr>
     <tr><td>Delete tool</td><td>click a rod or a sphere: only that piece goes (rods of a deleted sphere stay, with free ends) · Shift+click a sphere: it goes with its rods</td></tr>
   </table>
-  <h3>Test mode (gravity on)</h3>
+  <p>Gravity is on while you build (G turns it off, to build floating structures and test them later).</p>
+  <h3>Test mode</h3>
   <table>
     <tr><td>Hand tool</td><td>grab, pull and throw pieces; rip the structure apart</td></tr>
     <tr><td>Add tool</td><td>click to drop a sphere-and-rod piece from above; free rod ends snap on</td></tr>
     <tr><td>R</td><td>restart the test from the built structure</td></tr>
     <tr><td>T</td><td>slow motion</td></tr>
     <tr><td>hold K</td><td>shake the table</td></tr>
-    <tr><td>Space</td><td>back to build mode (restores the structure as built)</td></tr>
+    <tr><td>Space</td><td>back to build mode (restores the structure as it was before the test)</td></tr>
   </table>
   <h3>Everywhere</h3>
   <table>
@@ -151,6 +154,7 @@
     <tr><td>Del · Shift+Del</td><td>delete the piece under the cursor · a sphere with its rods</td></tr>
     <tr><td>Ctrl+Z / Ctrl+Y</td><td>undo / redo</td></tr>
     <tr><td>F</td><td>frame the structure</td></tr>
+    <tr><td>G</td><td>gravity while building on/off</td></tr>
     <tr><td>Q · M · Tab</td><td>quality · sound on/off · hide the panels</td></tr>
   </table>
   <p>A <b>standing</b> structure has survived 3 seconds of gravity, has stopped moving and lost no joint in the last 2 seconds. Its height is your score.</p>
@@ -216,7 +220,7 @@ class World {
     this.fric = [];      // joint friction between two rods sharing a sphere
     this.params = {
       hold: 150000,      // magnet pull-off force, dyn
-      friction: 5000,    // joint friction limit, dyn
+      grip: 55000,       // bending moment one joint resists before its rod pivots, dyn*cm (0.55 N*cm)
       gravity: 981, damping: 0.35, substeps: 16, mus: 0.6, muk: 0.45,
     };
     this.time = 0;
@@ -359,9 +363,14 @@ class World {
     for (const p of this.particles()) {
       p.vx = (Math.random() - 0.5) * jitter * 10; p.vy = 0; p.vz = (Math.random() - 0.5) * jitter * 10;
     }
+    this.holdPose();
+    this.broken = 0;
+  }
+
+  // joint grip holds the current angles (after building without gravity the pose may have moved)
+  holdPose() {
     for (const f of this.fric) f.rest = this.outerDist(f.s, f.a, f.b);
     for (const r of this.rods) r.stress[0] = r.stress[1] = 0;
-    this.broken = 0;
   }
 
   // broad phase: uniform grid; candidate pairs reused by every substep of a frame
@@ -482,14 +491,20 @@ class World {
         }
         breaks.length = 0;
       }
-      // joint friction: angle between two rods on one sphere holds until the limit, then slides
+      // joint grip: the flat magnet face on the ball resists bending up to P.grip (a moment); beyond
+      // that the rod end rolls over the sphere. Each joint forms a pair with every other rod on the
+      // same sphere; the limit is split among them (by sqrt of the count) so busy spheres are not stiffer.
       if (test) {
-        const cap = P.friction * h2;
+        const LV = R + L;
         for (const f of this.fric) {
           const a = this.outer(f.a, f.s), b = this.outer(f.b, f.s);
           const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
           const len = Math.hypot(dx, dy, dz);
           if (len < 1e-9) continue;
+          const half = Math.min(1, len / (2 * LV));
+          const lever = LV * Math.max(0.3, Math.sqrt(1 - half * half));
+          const share = Math.max(1, Math.sqrt(f.s.rods.length - 1));
+          const cap = P.grip / (lever * share) * h2;
           const w = a.w + b.w;
           let dl = -(len - f.rest) / w, slid = false;
           if (dl > cap) { dl = cap; slid = true; } else if (dl < -cap) { dl = -cap; slid = true; }
@@ -728,7 +743,7 @@ function buildPreset(world, name, colorFn) {
 }
 // ==== PHYSICS-END ====
 
-const VERSION = 'v0.2';
+const VERSION = 'v0.3';
 const TOOLS = ['add', 'rod', 'sphere', 'hand', 'del'];
 const COLORS = [
   ['Red', 0xd8262b], ['Blue', 0x1d5fd8], ['Green', 0x22a447], ['Yellow', 0xf4c20d],
@@ -899,8 +914,10 @@ function rodMatrix(m, ax, ay, az, bx, by, bz, len0) {
   return m.compose(_p, _q, _s);
 }
 
+let lastRodCount = -1;
 function updateInstances() {
   const S = world.spheres, Rd = world.rods;
+  if (Rd.length !== lastRodCount) { colorsDirty = true; lastRodCount = Rd.length; }
   if (S.length > capS || Rd.length > capR) {
     let ns = capS, nr = capR;
     while (S.length > ns) ns *= 2;
@@ -1483,18 +1500,26 @@ $('qualBtn').onclick = () => { quality = quality === 'high' ? 'low' : 'high'; ap
 $('soundBtn').onclick = () => { muted = !muted; store.set('mag-builder-muted', muted ? '1' : '0'); updateUI(); };
 $('helpBtn').onclick = () => $('help').classList.toggle('hidden');
 $('help').onclick = e => { if (e.target === $('help')) $('help').classList.add('hidden'); };
-const hold = $('hold'), fric = $('fric');
+const hold = $('hold'), grip = $('grip');
 hold.oninput = () => { world.params.hold = hold.value * 1e5; $('holdV').textContent = (+hold.value).toFixed(1) + ' N'; store.set('mag-builder-hold', hold.value); };
-fric.oninput = () => { world.params.friction = +fric.value; $('fricV').textContent = (fric.value / 1e5).toFixed(3) + ' N'; store.set('mag-builder-fric', fric.value); };
+grip.oninput = () => { world.params.grip = +grip.value; $('gripV').textContent = (grip.value / 1e5).toFixed(2) + ' N·cm'; store.set('mag-builder-grip', grip.value); };
 hold.value = store.get('mag-builder-hold') || hold.value;
-fric.value = store.get('mag-builder-fric') || fric.value;
-hold.oninput(); fric.oninput();
+grip.value = store.get('mag-builder-grip') || grip.value;
+hold.oninput(); grip.oninput();
+const gravBuild = $('gravBuild');
+gravBuild.checked = store.get('mag-builder-gravity') !== '0';
+gravBuild.onchange = () => {
+  store.set('mag-builder-gravity', gravBuild.checked ? '1' : '0');
+  if (gravBuild.checked) world.holdPose(); else for (const p of world.particles()) { p.vx = p.vy = p.vz = 0; }
+  gravBuild.blur(); updateHint();
+};
+const live = () => mode === 'test' || gravBuild.checked;
 for (const el of document.querySelectorAll('button, input, select')) el.addEventListener('keydown', e => { if (e.key === ' ') e.preventDefault(); });
 
 function updateUI() {
   const mb = $('modeBtn');
   mb.className = mode;
-  mb.innerHTML = mode === 'build' ? 'BUILD<small>Space: test with gravity</small>' : 'TEST<small>Space: back to build · R: restart</small>';
+  mb.innerHTML = mode === 'build' ? 'BUILD<small>Space: test and score</small>' : 'TEST<small>Space: back to build · R: restart</small>';
   document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === tool));
   document.querySelectorAll('.sw').forEach(d => d.classList.toggle('on', +d.dataset.i === colorIdx));
   $('soundBtn').textContent = muted ? 'Sound: off' : 'Sound: on';
@@ -1509,7 +1534,7 @@ function updateHint() {
   } else if (tool === 'add') h = 'Drag out of a sphere: rod + sphere · click the table: new sphere · click a free end: cap it';
   else if (tool === 'rod') h = 'Drag out of a sphere: a rod with a free end (or onto a sphere: a bridge) · drag on the table: a loose rod';
   else if (tool === 'sphere') h = 'Click the table: a loose sphere · click a free rod end: cap it';
-  else if (tool === 'hand') h = 'Drag pieces to reshape the structure · Space: test with gravity';
+  else if (tool === 'hand') h = 'Drag pieces to reshape the structure · Space: test';
   else h = 'Click a rod or a sphere to remove it (its rods stay) · Shift+click: sphere with its rods · Ctrl+Z undoes';
   $('hint').textContent = h;
 }
@@ -1618,7 +1643,8 @@ addEventListener('keydown', e => {
   else if (k === 'f') frameAll();
   else if (k === 'r') restartTest();
   else if (k === 't') { slow = !slow; updateHint(); flash(slow ? 'Slow motion' : 'Normal speed'); }
-  else if (k === 'k') { if (mode === 'test') world.shakeAmp = 0.35; }
+  else if (k === 'k') { if (live()) world.shakeAmp = 0.35; }
+  else if (k === 'g') { gravBuild.checked = !gravBuild.checked; gravBuild.onchange(); flash(gravBuild.checked ? 'Gravity on while building' : 'Gravity off while building'); }
   else if (k === 'h') $('help').classList.toggle('hidden');
   else if (k === 'escape') { $('help').classList.add('hidden'); addDrag = null; hideOverlay(); }
   else if (k === 'q') { quality = quality === 'high' ? 'low' : 'high'; applyQuality(); flash('Quality: ' + quality); }
@@ -1636,9 +1662,9 @@ addEventListener('resize', () => {
 let acc = 0, last = performance.now(), fps = 60, physMs = 0, hudT = 0;
 function physicsStep(dt) {
   const n = world.spheres.length + world.rods.length * 2;
-  if (mode === 'test') world.params.substeps = n > 1400 ? 8 : n > 700 ? 12 : 16;
+  if (live()) world.params.substeps = n > 1400 ? 8 : n > 700 ? 12 : 16;
   else world.params.substeps = 6;
-  world.step(dt, mode);
+  world.step(dt, live() ? 'test' : 'build');
 }
 function handleEvents() {
   let impacts = 0;
@@ -1699,7 +1725,7 @@ function frame(now) {
   last = now;
   fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
   const t0 = performance.now();
-  if (mode === 'test') {
+  if (live()) {
     acc += dt * (slow ? 0.25 : 1);
     let n = 0;
     while (acc >= 1 / 60 && n < 3) { physicsStep(1 / 60); acc -= 1 / 60; n++; }

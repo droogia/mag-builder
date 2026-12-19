@@ -1,6 +1,6 @@
 {
   "name": "mag-builder",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Geomag-like magnetic construction toy in the browser",
   "scripts": {

@@ -114,3 +114,30 @@ test('a sphere put back where it was picks up the free rod ends', () => {
   assert.strictEqual(w.captureFreeEnds(s2), 4);
   assert.ok(w.rods.every(r => r.j[0] && r.j[1]));
 });
+
+// horizontal chain of `n` rods (each ending in a sphere) out of the side of a rigid tower
+function cantilever(n) {
+  const w = preset('Octet tower');
+  let root = null, bd = -1;
+  for (const s of w.spheres) { if (Math.abs(s.p.y - 12) > 2) continue; const d = Math.hypot(s.p.x, s.p.z); if (d > bd) { bd = d; root = s; } }
+  const a0 = Math.atan2(root.p.z, root.p.x);
+  let u = null;
+  for (let t = 0; t < 72 && !u; t++) {
+    const a = a0 + (t % 2 ? 1 : -1) * Math.ceil(t / 2) * 0.087;
+    if (w.hasRoom(root, Math.cos(a), 0, Math.sin(a))) u = [Math.cos(a), Math.sin(a)];
+  }
+  let A = root;
+  for (let i = 0; i < n; i++) { const S = w.addSphere(A.p.x + u[0] * D, A.p.y, A.p.z + u[1] * D); w.rodBetween(A, S, 0); A = S; }
+  const y0 = A.p.y;
+  w.startTest(0);
+  for (let i = 0; i < 480; i++) w.step(1 / 60, 'test');
+  return y0 - A.p.y;
+}
+
+test('one horizontal rod with a sphere stays up', () => {
+  assert.ok(cantilever(1) < 0.5);
+});
+
+test('two horizontal rods in a row fold down', () => {
+  assert.ok(cantilever(2) > 5);
+});

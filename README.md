@@ -12,12 +12,14 @@ from the jsDelivr CDN, so the first load needs an internet connection.
 
 ## How to play
 
-1. **Build mode.** Drag out of a sphere to add a rod and a new sphere. While you drag, cyan dots
+1. **Build mode**, with real gravity (G turns it off). Drag out of a sphere to add a rod and a new sphere. While you drag, cyan dots
    show smart spots (triangles, tetrahedra, the axes), and the cursor snaps to them. A big dot on
    an existing sphere joins the two with a rod.
-2. **Test mode** (Space). Gravity comes on. Triangulated shapes stay rigid; squares only hold by
-   friction at the joints; a joint pulls apart when the force on it is greater than the magnet
-   can hold.
+   Triangulated shapes stay rigid. Elsewhere each joint grips its rod only up to a bending
+   limit: a single rod sticking out sideways stays up, two or more in a row fold down. A joint
+   pulls apart when the force on it is greater than the magnet can hold.
+2. **Test mode** (Space) scores the structure: it starts from what you built, with a tiny random
+   nudge standing in for the imperfections of real pieces.
 3. A structure counts as **standing** once it has survived 3 seconds, stopped moving and lost no
    joint in the last 2 seconds. Its height is your score; the best one is kept.
 
@@ -37,6 +39,7 @@ Press Space again to go back to build mode: the structure comes back as you buil
 | **Delete**: click a rod or a sphere | removes only that piece: the rods of a deleted sphere stay, with free ends |
 | **Delete**: Shift+click a sphere | removes the sphere with its rods |
 | Space | build / test |
+| G | gravity while building on/off (off: build floating structures, then test them) |
 | Hand tool | drag pieces (in test mode you can lift, pull and rip the structure apart) |
 | Add tool in test mode | click to drop a sphere-and-rod piece from above; free rod ends snap on |
 | R · T · hold K | restart the test · slow motion · shake the table |
@@ -72,8 +75,11 @@ No magnetic field is simulated; the joints behave the way the toy does.
   structure is a pin-jointed truss: triangles are rigid, squares are not.
 - **Magnet strength** is the pull-off force of one joint. When the tension in a joint stays
   above it, the rod end comes off.
-- **Joint friction** holds the angle between two rods on the same sphere until the force
-  limit, then lets it slide. That is why a small cube stands and a tall wall of squares folds.
+- **Joint grip** is the bending moment one joint resists (default 0.55 N·cm, about what a flat
+  magnet face on a ball can hold). Below it the rod keeps its angle; above it the rod end rolls
+  over the sphere. A horizontal rod with a sphere on the end loads its joint to about 0.37 N·cm,
+  so it stays up; two in a row load the first joint to about 1.2 N·cm, so the chain folds down.
+  A small cube stands, a tall wall of squares folds.
 - Free rod ends are attracted to nearby spheres and snap on when they line up.
 - Spheres and rods collide with each other and with the table (with friction).
 
@@ -89,7 +95,7 @@ npm test
 
 The tests read the physics code straight from `mag-builder.html` and check that the presets
 are built correctly, that rigid shapes stand and a wall of squares falls, that joints tear off
-and snap on, that spheres and rods can be removed on their own, and that saving round-trips.
+and snap on, that one horizontal rod holds while two in a row fold, that spheres and rods can be removed on their own, and that saving round-trips.
 
 ## License
 
