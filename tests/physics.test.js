@@ -89,3 +89,28 @@ test('save format round-trips', () => {
   assert.strictEqual(w2.fric.length, w.fric.length);
   assert.ok(edgesByDistance([[0, 0, 0], [1, 0, 0]]).E.length === 1);
 });
+
+test('deleting a sphere keeps its rods, with free ends', () => {
+  const w = preset('Tetrahedron');
+  w.removeSphere(w.spheres[0]);
+  assert.strictEqual(w.spheres.length, 3);
+  assert.strictEqual(w.rods.length, 6);
+  assert.strictEqual(w.rods.filter(r => !r.j[0] || !r.j[1]).length, 3);
+  assert.ok(w.fric.every(f => f.a.j.includes(f.s) && f.b.j.includes(f.s)));
+});
+
+test('deleting a sphere with its rods removes them too', () => {
+  const w = preset('Tetrahedron');
+  w.removeSphere(w.spheres[0], true);
+  assert.strictEqual(w.spheres.length, 3);
+  assert.strictEqual(w.rods.length, 3);
+});
+
+test('a sphere put back where it was picks up the free rod ends', () => {
+  const w = preset('Octahedron');
+  const s = w.spheres[0], { x, y, z } = s.p;
+  w.removeSphere(s);
+  const s2 = w.addSphere(x, y, z);
+  assert.strictEqual(w.captureFreeEnds(s2), 4);
+  assert.ok(w.rods.every(r => r.j[0] && r.j[1]));
+});

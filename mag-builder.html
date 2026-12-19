@@ -26,7 +26,8 @@
     border-radius: 8px; padding: 7px 10px; cursor: pointer; }
   button:hover, select:hover { background: rgba(255, 255, 255, 0.14); }
   button.on { background: rgba(255, 179, 64, 0.25); border-color: var(--acc); }
-  .tools button { flex: 1; padding: 9px 4px; }
+  .tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .tools button { padding: 9px 4px; }
   select { width: 100%; }
   option { background: #222; }
   kbd { font-family: Consolas, monospace; font-size: 14px; color: var(--dim); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; margin-left: 4px; }
@@ -72,9 +73,11 @@
   <div class="title">MAG BUILDER<span class="ver" id="ver"></span></div>
   <div id="modeBtn" class="build">BUILD<small>Space: test with gravity</small></div>
   <div class="row tools">
-    <button data-tool="add">Add<kbd>1</kbd></button>
-    <button data-tool="hand">Hand<kbd>2</kbd></button>
-    <button data-tool="del">Delete<kbd>3</kbd></button>
+    <button data-tool="add" title="Rod and sphere together">Add<kbd>1</kbd></button>
+    <button data-tool="rod" title="A rod on its own">Rod<kbd>2</kbd></button>
+    <button data-tool="sphere" title="A sphere on its own">Sphere<kbd>3</kbd></button>
+    <button data-tool="hand">Hand<kbd>4</kbd></button>
+    <button data-tool="del">Delete<kbd>5</kbd></button>
   </div>
   <div class="label"><span>Rod colour</span><kbd>C</kbd></div>
   <div class="swatches" id="swatches"></div>
@@ -119,11 +122,17 @@
   <h3>Build mode</h3>
   <table>
     <tr><td>Drag out of a sphere</td><td>add a rod and a new sphere. Cyan dots are smart spots (triangles, tetrahedra, axes); the cursor snaps to them. A dot on an existing sphere joins the two</td></tr>
-    <tr><td>Shift + drag</td><td>add a rod only, with a free end</td></tr>
+    <tr><td>Shift + drag</td><td>add a rod only, with a free end (same as the Rod tool)</td></tr>
     <tr><td>Click a sphere</td><td>add a rod pointing out of the spot you clicked</td></tr>
     <tr><td>Click the table</td><td>drop a new sphere there</td></tr>
     <tr><td>Click a free rod end</td><td>put a sphere on it</td></tr>
     <tr><td>Auto-bridge</td><td>a new sphere one rod away from other spheres gets rods to them too</td></tr>
+  </table>
+  <h3>Single pieces</h3>
+  <table>
+    <tr><td>Rod tool</td><td>drag out of a sphere: a rod with a free end; onto a cyan dot on a sphere: a rod joining the two; drag on the table: a loose rod lying there</td></tr>
+    <tr><td>Sphere tool</td><td>click the table: a loose sphere; click a free rod end: a sphere on it. Free rod ends touching a new sphere stick to it</td></tr>
+    <tr><td>Delete tool</td><td>click a rod or a sphere: only that piece goes (rods of a deleted sphere stay, with free ends) · Shift+click a sphere: it goes with its rods</td></tr>
   </table>
   <h3>Test mode (gravity on)</h3>
   <table>
@@ -137,9 +146,9 @@
   <h3>Everywhere</h3>
   <table>
     <tr><td>Right drag</td><td>orbit · Shift + right drag: pan · wheel: zoom</td></tr>
-    <tr><td>1 / 2 / 3</td><td>Add / Hand / Delete tool</td></tr>
+    <tr><td>1 – 5</td><td>Add / Rod / Sphere / Hand / Delete tool</td></tr>
     <tr><td>C</td><td>next rod colour</td></tr>
-    <tr><td>Del</td><td>delete the piece under the cursor</td></tr>
+    <tr><td>Del · Shift+Del</td><td>delete the piece under the cursor · a sphere with its rods</td></tr>
     <tr><td>Ctrl+Z / Ctrl+Y</td><td>undo / redo</td></tr>
     <tr><td>F</td><td>frame the structure</td></tr>
     <tr><td>Q · M · Tab</td><td>quality · sound on/off · hide the panels</td></tr>
@@ -291,11 +300,32 @@ class World {
     if (this.drag && this.drag.p.rod === r) this.drag = null;
   }
 
-  removeSphere(s) {
-    for (const r of [...s.rods]) this.removeRod(r);
+  // withRods = false: the rods stay, their ends on this sphere become free
+  removeSphere(s, withRods = false) {
+    for (const r of [...s.rods]) {
+      if (withRods) this.removeRod(r);
+      else this.detach(r, r.j[0] === s ? 0 : 1);
+    }
     const i = this.spheres.indexOf(s);
     if (i >= 0) this.spheres.splice(i, 1);
     if (this.drag && this.drag.p === s.p) this.drag = null;
+  }
+
+  // attach every free rod end that touches sphere s and points at it; returns how many
+  captureFreeEnds(s) {
+    let n = 0;
+    for (const r of this.rods) for (let k = 0; k < 2; k++) {
+      if (r.j[k] || r.j[1 - k] === s) continue;
+      const e = r.e[k], o = r.e[1 - k], c = s.p;
+      const dx = c.x - e.x, dy = c.y - e.y, dz = c.z - e.z, d = Math.hypot(dx, dy, dz);
+      if (d < 1e-9 || Math.abs(d - R) > RR + 0.15) continue;
+      const rl = Math.hypot(e.x - o.x, e.y - o.y, e.z - o.z) || 1;
+      const al = ((e.x - o.x) * dx + (e.y - o.y) * dy + (e.z - o.z) * dz) / (rl * d);
+      if (al < 0.8 || !this.hasRoom(s, -dx / d, -dy / d, -dz / d)) continue;
+      this.attach(r, k, s);
+      n++;
+    }
+    return n;
   }
 
   connected(a, b) { return a.rods.some(r => r.j[0] === b || r.j[1] === b); }
@@ -698,7 +728,8 @@ function buildPreset(world, name, colorFn) {
 }
 // ==== PHYSICS-END ====
 
-const VERSION = 'v0.1';
+const VERSION = 'v0.2';
+const TOOLS = ['add', 'rod', 'sphere', 'hand', 'del'];
 const COLORS = [
   ['Red', 0xd8262b], ['Blue', 0x1d5fd8], ['Green', 0x22a447], ['Yellow', 0xf4c20d],
   ['Orange', 0xf26b1d], ['Purple', 0x7b3fc4], ['White', 0xf0efe9], ['Black', 0x1e1e22],
@@ -722,7 +753,8 @@ let undoStack = [], redoStack = [];
 let testSnap = null, testStart = 0, lastBreak = -1e9, bestHeight = 0, standing = false;
 let relaxFrames = 0;
 let hover = null;          // picked piece under the cursor
-let addDrag = null;        // {A, x0, y0, moved, target}
+let addDrag = null;        // {A, x0, y0, moved, target, rodOnly}
+let tableRod = null;       // {start, x0, y0} rod tool dragging on the table
 let handDrag = null;       // {plane}
 let mouse = { x: 0, y: 0, nx: 0, ny: 0, shift: false };
 
@@ -1101,6 +1133,58 @@ function sphereFree(P, except) {
   return true;
 }
 
+// like sphereFree, but rod ends touching the spot are fine (they get captured)
+function sphereFreeOfSpheres(P) {
+  if (P.y < R - 0.05) return false;
+  for (const s of world.spheres) if (dist(s.p, P) < 2 * R + 0.25) return false;
+  for (const r of world.rods) for (let k = 0; k < 2; k++) {
+    const a = r.e[k], b = r.e[1 - k];
+    // the body of the rod must stay clear; only the end cap may touch the new sphere
+    const mx = a.x * 0.75 + b.x * 0.25, my = a.y * 0.75 + b.y * 0.25, mz = a.z * 0.75 + b.z * 0.25;
+    if (Math.hypot(mx - P.x, my - P.y, mz - P.z) < R + RR + 0.05) return false;
+  }
+  return true;
+}
+
+// a free rod lying on the table, from S toward E (only the direction of E matters)
+function tableRodEnds(S, E) {
+  let dx = E.x - S.x, dz = E.z - S.z, l = Math.hypot(dx, dz);
+  if (l < 0.3) { const v = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion); dx = v.x; dz = v.z; l = Math.hypot(dx, dz) || 1; }
+  dx /= l; dz /= l;
+  const a = new THREE.Vector3(S.x, RR, S.z), b = new THREE.Vector3(S.x + dx * L, RR, S.z + dz * L);
+  let ok = true;
+  for (const s of world.spheres) {
+    const t = Math.max(0, Math.min(1, ((s.p.x - a.x) * dx + (s.p.z - a.z) * dz) / L));
+    if (Math.hypot(a.x + dx * L * t - s.p.x, a.y - s.p.y, a.z + dz * L * t - s.p.z) < R + RR + 0.05) ok = false;
+  }
+  for (const r of world.rods) {
+    segSeg(a.x, a.y, a.z, b.x, b.y, b.z, r.e[0].x, r.e[0].y, r.e[0].z, r.e[1].x, r.e[1].y, r.e[1].z);
+    const p = a.clone().lerp(b, SEG_S), q = V3(r.e[0]).lerp(V3(r.e[1]), SEG_T);
+    if (p.distanceTo(q) < 2 * RR + 0.03) ok = false;
+  }
+  return { a, b, ok };
+}
+function previewTableRod() {
+  hideOverlay();
+  const g = groundHit(setRay());
+  if (!g) return;
+  const t = tableRodEnds(tableRod.start, g);
+  showGhostRod(ghostRods[0], t.a, t.b, t.ok ? ghostOk : ghostBad);
+}
+function placeTableRod(E) {
+  const t = tableRodEnds(tableRod.start, E);
+  if (!t.ok) { flash('No room there'); return; }
+  pushUndo();
+  world.addRod(t.a.x, t.a.y, t.a.z, t.b.x, t.b.y, t.b.z, nextColor());
+  for (const s of world.spheres) world.captureFreeEnds(s);
+  sfx.snap(); changed();
+}
+function deletePiece(h, withRods) {
+  pushUndo();
+  if (h.kind === 'sphere') world.removeSphere(h.s, withRods); else world.removeRod(h.r);
+  hover = null; sfx.brk(); changed();
+}
+
 // spheres one rod away from a new sphere at P (not A) that can take a rod toward it
 function autoTargets(P, A) {
   const out = [], dirs = [];
@@ -1220,7 +1304,7 @@ function previewAdd() {
     return;
   }
   showGhostRod(ghostRods[0], a, b, mat);
-  if (mouse.shift) return;
+  if (addDrag.rodOnly || mouse.shift) return;
   ghostSphere.position.copy(tgt.P); ghostSphere.material = mat; ghostSphere.visible = true;
   if (ok && $('autoBridge').checked) {
     autoTargets(tgt.P, A).slice(0, ghostRods.length - 1).forEach((X, j) => {
@@ -1247,7 +1331,7 @@ function place(A, tgt, rodOnly) {
   return true;
 }
 
-function clickSphere(A, point) {
+function clickSphere(A, point, rodOnly) {
   // rod out of the clicked spot; snaps to a smart spot within ~25 degrees
   const c = V3(A.p), n = point.clone().sub(c).normalize();
   let tgt = null, bestDot = Math.cos(25 * Math.PI / 180);
@@ -1256,15 +1340,16 @@ function clickSphere(A, point) {
     const P = c.clone().addScaledVector(n, D);
     tgt = { P, kind: 'raw', u: n, ok: world.hasRoom(A, n.x, n.y, n.z) && sphereFree(P, null) };
   }
-  place(A, tgt, mouse.shift);
+  place(A, tgt, rodOnly);
 }
 
-function dropSphereOnTable(h) {
+function dropSphereOnTable(h, bridge) {
   const P = new THREE.Vector3(h.x, R, h.z);
-  if (!sphereFree(P, null)) { flash('No room there'); return; }
+  if (!sphereFreeOfSpheres(P)) { flash('No room there'); return; }
   pushUndo();
   const S = world.addSphere(P.x, P.y, P.z);
-  if ($('autoBridge').checked) {
+  world.captureFreeEnds(S);
+  if (bridge && $('autoBridge').checked) {
     const dirs = [];
     for (const X of world.spheres) {
       if (X === S || Math.abs(dist(X.p, P) - D) > 0.3) continue;
@@ -1284,6 +1369,7 @@ function capFreeEnd(r, k) {
   pushUndo();
   const S = world.addSphere(P.x, P.y, P.z);
   world.attach(r, k, S);
+  world.captureFreeEnds(S);
   sfx.snap(); changed();
 }
 
@@ -1418,11 +1504,13 @@ function updateUI() {
 function updateHint() {
   let h;
   if (mode === 'test') {
-    h = tool === 'hand' ? 'Grab and pull pieces' : tool === 'add' ? 'Click to drop a piece from above' : 'Delete works in build mode';
+    h = tool === 'hand' ? 'Grab and pull pieces' : tool === 'add' ? 'Click to drop a piece from above' : 'Use Hand or Add in test mode';
     h += ' · R restart · T slow motion' + (slow ? ' (on)' : '') + ' · hold K to shake · Space: build';
-  } else if (tool === 'add') h = 'Drag out of a sphere to add a rod · Shift: rod only · click the table: new sphere · click a free end: cap it';
+  } else if (tool === 'add') h = 'Drag out of a sphere: rod + sphere · click the table: new sphere · click a free end: cap it';
+  else if (tool === 'rod') h = 'Drag out of a sphere: a rod with a free end (or onto a sphere: a bridge) · drag on the table: a loose rod';
+  else if (tool === 'sphere') h = 'Click the table: a loose sphere · click a free rod end: cap it';
   else if (tool === 'hand') h = 'Drag pieces to reshape the structure · Space: test with gravity';
-  else h = 'Click a piece to remove it · Ctrl+Z undoes';
+  else h = 'Click a rod or a sphere to remove it (its rods stay) · Shift+click: sphere with its rods · Ctrl+Z undoes';
   $('hint').textContent = h;
 }
 let toastTimer = 0;
@@ -1460,20 +1548,27 @@ cv.addEventListener('pointerdown', e => {
     if (tool === 'add') { const g = groundHit(ray); const p = h ? ray.at(h.t, new THREE.Vector3()) : g; if (p) dropPiece(p.x, p.z); }
     return;
   }
-  if (tool === 'del') {
-    if (!h) return;
-    pushUndo();
-    if (h.kind === 'sphere') world.removeSphere(h.s); else world.removeRod(h.r);
-    sfx.brk(); hover = null; changed();
+  if (tool === 'del') { if (h) deletePiece(h, e.shiftKey); return; }
+  if (tool === 'sphere') {
+    if (h && h.kind === 'end') capFreeEnd(h.r, h.k);
+    else if (!h) { const g = groundHit(ray); if (g) dropSphereOnTable(g, false); }
+    else flash(h.kind === 'sphere' ? 'Spheres join through rods: use Add or Rod' : 'Click a free rod end or the table');
     return;
   }
-  // add tool
+  const rodOnly = tool === 'rod' || e.shiftKey;
   if (h && h.kind === 'sphere') {
-    addDrag = { A: h.s, x0: mouse.x, y0: mouse.y, moved: false, cands: candidatesFor(h.s), point: ray.at(h.t, new THREE.Vector3()) };
+    addDrag = { A: h.s, x0: mouse.x, y0: mouse.y, moved: false, rodOnly, cands: candidatesFor(h.s), point: ray.at(h.t, new THREE.Vector3()) };
     cv.setPointerCapture(e.pointerId);
     previewAdd();
-  } else if (h && h.kind === 'end') capFreeEnd(h.r, h.k);
-  else if (!h) { const g = groundHit(ray); if (g) dropSphereOnTable(g); }
+  } else if (h && h.kind === 'end') {
+    if (tool === 'rod') flash('Rods join through spheres: cap it with a sphere first');
+    else capFreeEnd(h.r, h.k);
+  } else if (!h) {
+    const g = groundHit(ray);
+    if (!g) return;
+    if (tool === 'rod') { tableRod = { start: g, x0: mouse.x, y0: mouse.y }; cv.setPointerCapture(e.pointerId); previewTableRod(); }
+    else dropSphereOnTable(g, true);
+  }
 });
 cv.addEventListener('pointermove', e => {
   readMouse(e);
@@ -1482,6 +1577,7 @@ cv.addEventListener('pointermove', e => {
     if (setRay().intersectPlane(handDrag.plane, p)) { world.drag.x = p.x; world.drag.y = Math.max(p.y, 0.2); world.drag.z = p.z; relaxFrames = 90; }
     return;
   }
+  if (tableRod) { previewTableRod(); return; }
   if (addDrag) {
     if (Math.hypot(mouse.x - addDrag.x0, mouse.y - addDrag.y0) > 8) addDrag.moved = true;
     previewAdd();
@@ -1492,14 +1588,20 @@ cv.addEventListener('pointermove', e => {
 cv.addEventListener('pointerup', e => {
   readMouse(e);
   if (handDrag) { world.drag = null; handDrag = null; cv.style.cursor = ''; changed(); return; }
+  if (tableRod) {
+    const g = groundHit(setRay()) || tableRod.start;
+    placeTableRod(g);
+    tableRod = null; hideOverlay();
+    return;
+  }
   if (addDrag) {
     const d = addDrag; addDrag = null;
-    if (d.moved) place(d.A, d.target, mouse.shift); else clickSphere(d.A, d.point);
+    if (d.moved) place(d.A, d.target, d.rodOnly || mouse.shift); else clickSphere(d.A, d.point, d.rodOnly || mouse.shift);
     hideOverlay();
     hover = pick(setRay());
   }
 });
-cv.addEventListener('pointerleave', () => { if (!addDrag && !handDrag) hover = null; });
+cv.addEventListener('pointerleave', () => { if (!addDrag && !handDrag && !tableRod) hover = null; });
 
 addEventListener('keydown', e => {
   if (e.target.tagName === 'SELECT') return;
@@ -1508,10 +1610,10 @@ addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); redo(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (k === ' ') { e.preventDefault(); sfx.ensure(); setMode(mode === 'build' ? 'test' : 'build'); }
-  else if (k === '1' || k === '2' || k === '3') { tool = ['add', 'hand', 'del'][+k - 1]; updateUI(); }
+  else if (k >= '1' && k <= '5') { tool = TOOLS[+k - 1]; updateUI(); }
   else if (k === 'c') { colorIdx = colorIdx + 1 >= COLORS.length ? MIX : colorIdx + 1; updateUI(); }
   else if (k === 'delete' || k === 'backspace') {
-    if (mode === 'build' && hover) { pushUndo(); if (hover.kind === 'sphere') world.removeSphere(hover.s); else world.removeRod(hover.r); hover = null; sfx.brk(); changed(); }
+    if (mode === 'build' && hover) deletePiece(hover, e.shiftKey);
   }
   else if (k === 'f') frameAll();
   else if (k === 'r') restartTest();
@@ -1548,7 +1650,7 @@ function handleEvents() {
   world.events.length = 0;
 }
 function updateHover() {
-  if (addDrag) return;
+  if (addDrag || tableRod) return;
   hideOverlay();
   if (!hover || handDrag) return;
   const mat = tool === 'del' && mode === 'build' ? hiDel : hiMat;

@@ -27,23 +27,30 @@ Press Space again to go back to build mode: the structure comes back as you buil
 
 | Input | Action |
 |---|---|
-| Drag out of a sphere | add a rod and a new sphere (Shift: rod only, with a free end) |
-| Click a sphere | add a rod pointing out of the spot you clicked |
-| Click the table | drop a new sphere there |
-| Click a free rod end | put a sphere on it |
+| 1 – 5 | Add / Rod / Sphere / Hand / Delete tool |
+| **Add**: drag out of a sphere | a rod and a new sphere (Shift: rod only) |
+| **Add**: click a sphere | a rod and sphere pointing out of the spot you clicked |
+| **Add**: click the table · a free rod end | a new sphere there · a sphere on the end |
+| **Rod**: drag out of a sphere | a single rod with a free end; onto a big cyan dot: a rod joining two spheres |
+| **Rod**: drag on the table | a loose rod lying on the table, pointing where you drag |
+| **Sphere**: click the table · a free rod end | a loose sphere · a sphere on the end |
+| **Delete**: click a rod or a sphere | removes only that piece: the rods of a deleted sphere stay, with free ends |
+| **Delete**: Shift+click a sphere | removes the sphere with its rods |
 | Space | build / test |
-| 1 / 2 / 3 | Add / Hand / Delete tool |
 | Hand tool | drag pieces (in test mode you can lift, pull and rip the structure apart) |
 | Add tool in test mode | click to drop a sphere-and-rod piece from above; free rod ends snap on |
 | R · T · hold K | restart the test · slow motion · shake the table |
 | C | next rod colour (the rainbow swatch mixes colours) |
-| Del | delete the piece under the cursor |
+| Del · Shift+Del | delete the piece under the cursor · a sphere with its rods |
 | Ctrl+Z / Ctrl+Y | undo / redo |
 | F | frame the structure |
 | Right drag · Shift+right drag · wheel | orbit · pan · zoom |
 | Q · M · Tab · H | quality · sound · hide the panels · help |
 
-**Auto-bridge** (on by default): a new sphere that lands one rod away from other spheres gets
+A new sphere grabs every free rod end that touches it and points at it, so you can delete a
+sphere and put a new one in its place, or cap several free ends at once.
+
+**Auto-bridge** (on by default, Add tool only): a new sphere that lands one rod away from other spheres gets
 rods to them too, so tetrahedra and octet trusses build themselves.
 
 **Presets:** tetrahedron, octahedron, icosahedron, a wobbly cube, a square wall that falls over,
@@ -82,7 +89,7 @@ npm test
 
 The tests read the physics code straight from `mag-builder.html` and check that the presets
 are built correctly, that rigid shapes stand and a wall of squares falls, that joints tear off
-and snap on, and that saving round-trips.
+and snap on, that spheres and rods can be removed on their own, and that saving round-trips.
 
 ## License
 
